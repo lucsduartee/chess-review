@@ -8,7 +8,7 @@ use futures::{StreamExt, pin_mut};
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::JsFuture;
-use web_sys::{ErrorEvent, MessageEvent, Worker};
+use web_sys::{ErrorEvent, Event, MessageEvent, Worker};
 
 use crate::uci::{Info, Score, UciEvent, parse_line};
 
@@ -55,7 +55,7 @@ pub struct Engine {
     searching: bool,
     // JS calls these until the worker is terminated, so the engine keeps them alive.
     _on_message: Closure<dyn FnMut(MessageEvent)>,
-    _on_error: Closure<dyn FnMut(ErrorEvent)>,
+    _on_error: Closure<dyn FnMut(Event)>,
 }
 
 impl Engine {
@@ -73,8 +73,13 @@ impl Engine {
                 }
             }
         });
-        let on_error = Closure::<dyn FnMut(ErrorEvent)>::new(move |event: ErrorEvent| {
-            let _ = sender.unbounded_send(Message::Error(event.message()));
+        // A script that fails to load fires a plain `Event`, not an `ErrorEvent`.
+        let on_error = Closure::<dyn FnMut(Event)>::new(move |event: Event| {
+            let message = event
+                .dyn_ref::<ErrorEvent>()
+                .map(ErrorEvent::message)
+                .unwrap_or_else(|| "worker script failed to load".to_string());
+            let _ = sender.unbounded_send(Message::Error(message));
         });
         worker.set_onmessage(Some(on_message.as_ref().unchecked_ref()));
         worker.set_onerror(Some(on_error.as_ref().unchecked_ref()));

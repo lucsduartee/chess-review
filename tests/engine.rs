@@ -1,6 +1,6 @@
 #![cfg(target_arch = "wasm32")]
 
-use chess_review::engine::Engine;
+use chess_review::engine::{Engine, EngineError};
 use futures::future::select;
 use futures::pin_mut;
 use wasm_bindgen_futures::JsFuture;
@@ -45,4 +45,17 @@ async fn a_cancelled_analysis_does_not_leak_into_the_next() {
 
     assert_eq!(analysis.best_move.as_deref(), Some("a1a8"));
     assert_eq!(analysis.lines.len(), 1);
+}
+
+#[wasm_bindgen_test]
+async fn a_script_that_fails_to_load_is_a_worker_error() {
+    js_sys::eval("globalThis.Worker = Worker.prototype.constructor").unwrap();
+
+    let result = Engine::spawn("engine/missing.js", 5_000).await;
+
+    assert!(
+        matches!(result, Err(EngineError::Worker(_))),
+        "expected a worker error, got {:?}",
+        result.err()
+    );
 }
