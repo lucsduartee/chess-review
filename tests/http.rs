@@ -13,3 +13,11 @@ async fn a_served_file_comes_back_as_text() {
 
     assert!(text.starts_with("{\"archives\":["));
 }
+
+#[wasm_bindgen_test]
+async fn a_missing_file_is_not_found() {
+    assert_eq!(
+        http::get_text("tests/fixtures/chesscom/missing").await,
+        Err(HttpError::NotFound)
+    );
+}
