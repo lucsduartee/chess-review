@@ -1,0 +1,210 @@
+use chess_review::analysis::{self, Judgment, Score};
+use chess_review::uci;
+use shakmaty::Color::{Black, White};
+
+fn close(a: f64, b: f64) -> bool {
+    (a - b).abs() < 1e-9
+}
+
+#[test]
+fn winning_chances_follow_the_lichess_curve() {
+    assert!(close(analysis::winning_chances(0), 0.0));
+    // 2 / (1 + e^(-0.00368208 * 300)) - 1
+    assert!(close(
+        analysis::winning_chances(300),
+        0.502_251_001_876_696_8
+    ));
+    assert!(close(
+        analysis::winning_chances(-300),
+        -0.502_251_001_876_696_8
+    ));
+    assert!(analysis::winning_chances(100_000) <= 1.0);
+    assert!(analysis::winning_chances(-100_000) >= -1.0);
+}
+
+#[test]
+fn an_engine_score_is_turned_to_whites_point_of_view() {
+    use uci::Score::{Centipawns, Mate};
+
+    assert_eq!(Score::from_engine(Centipawns(35), White), Score::Cp(35));
+    assert_eq!(Score::from_engine(Centipawns(35), Black), Score::Cp(-35));
+    assert_eq!(Score::from_engine(Mate(2), Black), Score::Mate(-2));
+    assert_eq!(Score::from_engine(Mate(-3), Black), Score::Mate(3));
+    // The side to move is checkmated.
+    assert_eq!(Score::from_engine(Mate(0), White), Score::Mate(0));
+    assert_eq!(Score::from_engine(Mate(0), Black), Score::MateGiven);
+}
+
+#[test]
+fn a_drop_in_winning_chances_is_judged_for_the_side_that_moved() {
+    // Drops computed independently: 0 → -50 is 0.0918, -60 is 0.1100, -110 is 0.1998,
+    // -120 is 0.2174, -160 is 0.2862, -170 is 0.3031.
+    let cases = [
+        (-50, None),
+        (-60, Some(Judgment::Inaccuracy)),
+        (-110, Some(Judgment::Inaccuracy)),
+        (-120, Some(Judgment::Mistake)),
+        (-160, Some(Judgment::Mistake)),
+        (-170, Some(Judgment::Blunder)),
+    ];
+    for (after, judgment) in cases {
+        assert_eq!(
+            analysis::judge(Score::Cp(0), Score::Cp(after), White),
+            judgment,
+            "White, 0 → {after}"
+        );
+        assert_eq!(
+            analysis::judge(Score::Cp(0), Score::Cp(-after), Black),
+            judgment,
+            "Black, 0 → {}",
+            -after
+        );
+    }
+}
+
+#[test]
+fn a_gain_is_never_judged() {
+    assert_eq!(analysis::judge(Score::Cp(0), Score::Cp(300), White), None);
+    assert_eq!(analysis::judge(Score::Cp(0), Score::Cp(-300), Black), None);
+}
+
+#[test]
+fn allowing_a_forced_mate_is_judged_by_how_bad_the_position_already_was() {
+    use Judgment::{Blunder, Inaccuracy, Mistake};
+    // White moves and Black now mates in 2; the cut uses White's evaluation before the move.
+    let cases = [
+        (50, Blunder),
+        (-700, Blunder),
+        (-701, Mistake),
+        (-999, Mistake),
+        (-1000, Inaccuracy),
+    ];
+    for (before, judgment) in cases {
+        assert_eq!(
+            analysis::judge(Score::Cp(before), Score::Mate(-2), White),
+            Some(judgment),
+            "{before}"
+        );
+    }
+    // Black moves and White now mates in 2 (scores stay from White's point of view).
+    assert_eq!(
+        analysis::judge(Score::Cp(-50), Score::Mate(2), Black),
+        Some(Blunder)
+    );
+    // The mover is checkmated at once.
+    assert_eq!(
+        analysis::judge(Score::Cp(0), Score::Mate(0), White),
+        Some(Blunder)
+    );
+    assert_eq!(
+        analysis::judge(Score::Cp(0), Score::MateGiven, Black),
+        Some(Blunder)
+    );
+}
+
+#[test]
+fn losing_a_forced_mate_is_judged_by_what_is_left() {
+    use Judgment::{Blunder, Inaccuracy, Mistake};
+    // White had mate in 3; the cut uses White's evaluation after the move.
+    let cases = [
+        (500, Blunder),
+        (700, Blunder),
+        (701, Mistake),
+        (999, Mistake),
+        (1000, Inaccuracy),
+    ];
+    for (after, judgment) in cases {
+        assert_eq!(
+            analysis::judge(Score::Mate(3), Score::Cp(after), White),
+            Some(judgment),
+            "{after}"
+        );
+    }
+    assert_eq!(
+        analysis::judge(Score::Mate(3), Score::Mate(-2), White),
+        Some(Blunder)
+    );
+    assert_eq!(
+        analysis::judge(Score::Mate(3), Score::Mate(0), White),
+        Some(Blunder)
+    );
+    // Black had mate in 3 and lets it go.
+    assert_eq!(
+        analysis::judge(Score::Mate(-3), Score::Cp(-500), Black),
+        Some(Blunder)
+    );
+}
+
+#[test]
+fn other_mate_transitions_are_not_judged() {
+    // A longer mate for the same side, a mate that gets shorter, and delivering mate.
+    assert_eq!(analysis::judge(Score::Mate(3), Score::Mate(5), White), None);
+    assert_eq!(
+        analysis::judge(Score::Mate(-3), Score::Mate(-1), White),
+        None
+    );
+    assert_eq!(
+        analysis::judge(Score::Mate(1), Score::MateGiven, White),
+        None
+    );
+    assert_eq!(
+        analysis::judge(Score::Cp(200), Score::MateGiven, White),
+        None
+    );
+    assert_eq!(
+        analysis::judge(Score::Mate(-1), Score::Mate(0), Black),
+        None
+    );
+}
+
+#[test]
+fn judgments_and_scores_have_short_labels() {
+    assert_eq!(Judgment::Inaccuracy.glyph(), "?!");
+    assert_eq!(Judgment::Mistake.glyph(), "?");
+    assert_eq!(Judgment::Blunder.glyph(), "??");
+    assert_eq!(Score::Cp(35).to_string(), "+0.35");
+    assert_eq!(Score::Cp(-120).to_string(), "-1.20");
+    assert_eq!(Score::Cp(0).to_string(), "0.00");
+    assert_eq!(Score::Mate(3).to_string(), "#3");
+    assert_eq!(Score::Mate(-2).to_string(), "#-2");
+    assert_eq!(Score::MateGiven.to_string(), "1-0");
+    assert_eq!(Score::Mate(0).to_string(), "0-1");
+}
+
+#[test]
+fn mate_cuts_mirror_for_black() {
+    use Judgment::{Blunder, Inaccuracy, Mistake};
+    // Black moves; scores are from White's point of view, so Black's cp is the negation.
+    for (black_before, judgment) in [(-700, Blunder), (-701, Mistake), (-1000, Inaccuracy)] {
+        assert_eq!(
+            analysis::judge(Score::Cp(-black_before), Score::Mate(2), Black),
+            Some(judgment),
+            "{black_before}"
+        );
+    }
+    for (black_after, judgment) in [(700, Blunder), (701, Mistake), (1000, Inaccuracy)] {
+        assert_eq!(
+            analysis::judge(Score::Mate(-3), Score::Cp(-black_after), Black),
+            Some(judgment),
+            "{black_after}"
+        );
+    }
+    // Black had mate and walks into being mated.
+    assert_eq!(
+        analysis::judge(Score::Mate(-3), Score::MateGiven, Black),
+        Some(Blunder)
+    );
+}
+
+#[test]
+fn winning_chances_at_the_cp_ceiling() {
+    // 2 / (1 + e^(-0.00368208 * 1000)) - 1
+    assert!(close(
+        analysis::winning_chances(1000),
+        0.950_894_872_682_864_5
+    ));
+    assert!(close(
+        analysis::winning_chances(-1000),
+        -0.950_894_872_682_864_5
+    ));
+}

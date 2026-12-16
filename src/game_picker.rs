@@ -2,9 +2,11 @@
 
 use leptos::prelude::*;
 
+use crate::analysis::{Judgment, MoveReview};
 use crate::chesscom::{self, ChessComError, GameSummary};
 use crate::http::{self, HttpError};
 use crate::move_tree::MoveTree;
+use std::sync::Arc;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum SearchError {
@@ -76,10 +78,37 @@ pub fn move_text(tree: &MoveTree) -> String {
     text.join(" ")
 }
 
+/// Like [`move_text`], each move followed by its glyph and the score after it.
+/// `reviews` holds the root first, then the main line, as `analysis::analyse_game` returns.
+pub fn annotated_move_text(tree: &MoveTree, reviews: &[MoveReview]) -> String {
+    let mut text = Vec::new();
+    for (ply, review) in reviews.iter().skip(1).enumerate() {
+        if ply % 2 == 0 {
+            text.push(format!("{}.", ply / 2 + 1));
+        }
+        let glyph = review.judgment.map_or("", Judgment::glyph);
+        text.push(format!(
+            "{}{glyph} {}",
+            tree.san(review.node).unwrap_or_default(),
+            review.score
+        ));
+    }
+    text.join(" ")
+}
+
 /// What the panel below the list shows after a click.
 #[derive(Clone)]
 enum Opened {
-    Game { title: String, moves: String },
+    Game { title: String, tree: Arc<MoveTree> },
+    Failed,
+}
+
+#[derive(Clone)]
+enum Review {
+    Running,
+    // Only the browser build runs the engine.
+    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    Done(Vec<MoveReview>),
     Failed,
 }
 
@@ -109,7 +138,7 @@ fn open(game: &GameSummary) -> Opened {
                 game.black.username,
                 game.result()
             ),
-            moves: move_text(&tree),
+            tree: Arc::new(tree),
         },
         Err(_) => Opened::Failed,
     }
@@ -123,6 +152,24 @@ pub fn GamePicker(#[prop(into)] api_base: String) -> impl IntoView {
     let status = RwSignal::new(None::<String>);
     let games = RwSignal::new(Vec::<GameSummary>::new());
     let opened = RwSignal::new(None::<Opened>);
+    let review = RwSignal::new(None::<Review>);
+    // Bumped whenever the opened game changes, so a running analysis of another game is ignored.
+    let generation = RwSignal::new(0_u32);
+    let show = move |next: Option<Opened>| {
+        generation.update(|g| *g += 1);
+        review.set(None);
+        opened.set(next);
+    };
+    let analyse = move |tree: Arc<MoveTree>| {
+        let current = generation.get_untracked();
+        review.set(Some(Review::Running));
+        leptos::task::spawn_local(async move {
+            let result = run_analysis(&tree).await;
+            if generation.get_untracked() == current {
+                review.set(Some(result));
+            }
+        });
+    };
 
     let on_submit = move |event: leptos::ev::SubmitEvent| {
         event.prevent_default();
@@ -133,7 +180,7 @@ pub fn GamePicker(#[prop(into)] api_base: String) -> impl IntoView {
         searching.set(true);
         status.set(Some("Buscando…".to_string()));
         games.set(Vec::new());
-        opened.set(None);
+        show(None);
         let input = username.get_untracked();
         leptos::task::spawn_local(async move {
             match search(&api_base.get_value(), &input).await {
@@ -170,7 +217,7 @@ pub fn GamePicker(#[prop(into)] api_base: String) -> impl IntoView {
                             let label = row_label(&game);
                             view! {
                                 <li>
-                                    <button class="game" on:click=move |_| opened.set(Some(open(&game)))>
+                                    <button class="game" on:click=move |_| show(Some(open(&game)))>
                                         {label}
                                     </button>
                                 </li>
@@ -180,11 +227,32 @@ pub fn GamePicker(#[prop(into)] api_base: String) -> impl IntoView {
                 }}
             </ul>
             {move || match opened.get() {
-                Some(Opened::Game { title, moves }) => {
+                Some(Opened::Game { title, tree }) => {
+                    let for_button = Arc::clone(&tree);
+                    let running = move || matches!(review.get(), Some(Review::Running));
                     view! {
                         <div class="opened-game">
                             <h2>{title}</h2>
-                            <p class="moves">{moves}</p>
+                            <button
+                                class="analyse"
+                                disabled=running
+                                on:click=move |_| analyse(Arc::clone(&for_button))
+                            >
+                                "Analisar"
+                            </button>
+                            <p class="analysis-status">
+                                {move || match review.get() {
+                                    Some(Review::Running) => "Analisando…",
+                                    Some(Review::Failed) => "Não foi possível analisar a partida",
+                                    _ => "",
+                                }}
+                            </p>
+                            <p class="moves">
+                                {move || match review.get() {
+                                    Some(Review::Done(reviews)) => annotated_move_text(&tree, &reviews),
+                                    _ => move_text(&tree),
+                                }}
+                            </p>
                         </div>
                     }
                         .into_any()
@@ -197,4 +265,26 @@ pub fn GamePicker(#[prop(into)] api_base: String) -> impl IntoView {
             }}
         </section>
     }
+}
+
+#[cfg(target_arch = "wasm32")]
+async fn run_analysis(tree: &MoveTree) -> Review {
+    /// Depth of each position in "Analisar": a few seconds for a typical game.
+    const ANALYSIS_DEPTH: u32 = 12;
+    const ENGINE_URL: &str = "engine/stockfish-19-lite-single.js";
+    const ENGINE_TIMEOUT_MS: u32 = 30_000;
+    // A relative URL resolves against the document base (`/chess-review/` on Pages).
+    let Ok(mut engine) = crate::engine::Engine::spawn(ENGINE_URL, ENGINE_TIMEOUT_MS).await else {
+        return Review::Failed;
+    };
+    match crate::analysis::analyse_game(&mut engine, tree, ANALYSIS_DEPTH).await {
+        Ok(reviews) => Review::Done(reviews),
+        Err(_) => Review::Failed,
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+async fn run_analysis(_tree: &MoveTree) -> Review {
+    // The engine runs in a browser Web Worker only.
+    Review::Failed
 }

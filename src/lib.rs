@@ -1,5 +1,6 @@
 use leptos::prelude::*;
 
+pub mod analysis;
 pub mod chesscom;
 #[cfg(target_arch = "wasm32")]
 pub mod engine;
