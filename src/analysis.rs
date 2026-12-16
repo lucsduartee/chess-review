@@ -120,6 +120,8 @@ const LOSING: f64 = 0.30;
 const WINNING: f64 = 0.70;
 /// Expected points the second line must give up for the best move to be Great.
 const GREAT_GAP: f64 = 0.10;
+/// Expected points a move must give up to miss a win the opponent handed over (a Mistake).
+const MISS_LOSS: f64 = 0.10;
 
 /// Classifies a move by the expected points it lost against the best line.
 pub fn classify(facts: &MoveFacts) -> MoveClass {
@@ -130,6 +132,10 @@ pub fn classify(facts: &MoveFacts) -> MoveClass {
     } else {
         class_for_loss(loss)
     };
+    // Miss: the opponent's error had handed over a win, and this move gives it back.
+    if facts.after_opponent_error && points(facts.best) >= WINNING && loss >= MISS_LOSS {
+        return MoveClass::Miss;
+    }
     // Great: the only move that keeps a better outcome (losing → level, level → winning).
     let only_good_move = facts.second.is_some_and(|second| {
         let (best, second) = (points(facts.best), points(second));

@@ -290,3 +290,27 @@ fn a_best_move_that_alone_keeps_a_better_outcome_is_great() {
     assert_eq!(best_move(White, 240, Some(200)), Best);
     assert_eq!(best_move(White, 0, None), Best);
 }
+
+fn after_error(mover: shakmaty::Color, best: Score, played: Score, erred: bool) -> analysis::MoveClass {
+    analysis::classify(&analysis::MoveFacts {
+        mover,
+        best,
+        second: None,
+        played,
+        played_best: false,
+        after_opponent_error: erred,
+    })
+}
+
+#[test]
+fn letting_a_winning_chance_go_after_the_opponents_error_is_a_miss() {
+    use analysis::MoveClass::{Blunder, Good, Miss};
+    // Expected points (Python): 300 → .7511 vs 0 → .50 loses .2511; 200 → .6762 is not
+    // winning; 300 vs 250 loses only .0362.
+    assert_eq!(after_error(White, Score::Mate(1), Score::Cp(0), true), Miss);
+    assert_eq!(after_error(White, Score::Cp(300), Score::Cp(0), true), Miss);
+    assert_eq!(after_error(Black, Score::Cp(-300), Score::Cp(0), true), Miss);
+    assert_eq!(after_error(White, Score::Cp(300), Score::Cp(0), false), Blunder);
+    assert_eq!(after_error(White, Score::Cp(200), Score::Cp(-100), true), Blunder);
+    assert_eq!(after_error(White, Score::Cp(300), Score::Cp(250), true), Good);
+}
