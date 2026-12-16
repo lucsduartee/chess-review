@@ -1,6 +1,7 @@
 //! Chess.com PubAPI: usernames, paths and the JSON of archives and monthly games.
 
 use serde::Deserialize;
+use shakmaty::Color;
 
 use crate::move_tree::MoveTree;
 use crate::pgn::{self, PgnError};
@@ -118,6 +119,34 @@ impl GameSummary {
             "½-½"
         }
     }
+
+    /// The side `user` played; Chess.com usernames ignore case.
+    pub fn side_of(&self, user: &str) -> Option<Color> {
+        if self.white.username.eq_ignore_ascii_case(user) {
+            Some(Color::White)
+        } else if self.black.username.eq_ignore_ascii_case(user) {
+            Some(Color::Black)
+        } else {
+            None
+        }
+    }
+
+    /// How the game ended for `side`.
+    pub fn outcome(&self, side: Color) -> Outcome {
+        match (self.result(), side) {
+            ("1-0", Color::White) | ("0-1", Color::Black) => Outcome::Win,
+            ("1-0", _) | ("0-1", _) => Outcome::Loss,
+            _ => Outcome::Draw,
+        }
+    }
+}
+
+/// A game's result for one player.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Outcome {
+    Win,
+    Loss,
+    Draw,
 }
 
 #[derive(Deserialize)]

@@ -169,3 +169,27 @@ fn a_game_missing_optional_fields_does_not_hide_the_others() {
     assert_eq!(games.len(), 1);
     assert_eq!(games[0].end_time, 1);
 }
+
+#[test]
+fn the_searched_user_has_a_side_matched_ignoring_case() {
+    use shakmaty::Color;
+    let game = game_with("win", "resigned", "");
+    assert_eq!(game.side_of("a"), Some(Color::White));
+    assert_eq!(game.side_of("B"), Some(Color::Black));
+    assert_eq!(game.side_of("c"), None);
+}
+
+#[test]
+fn the_outcome_is_seen_from_one_side() {
+    use chesscom::Outcome;
+    use shakmaty::Color;
+    let white_won = game_with("win", "resigned", "");
+    assert_eq!(white_won.outcome(Color::White), Outcome::Win);
+    assert_eq!(white_won.outcome(Color::Black), Outcome::Loss);
+    let black_won = game_with("timeout", "win", "");
+    assert_eq!(black_won.outcome(Color::Black), Outcome::Win);
+    assert_eq!(black_won.outcome(Color::White), Outcome::Loss);
+    let drawn = game_with("agreed", "agreed", "");
+    assert_eq!(drawn.outcome(Color::White), Outcome::Draw);
+    assert_eq!(drawn.outcome(Color::Black), Outcome::Draw);
+}
