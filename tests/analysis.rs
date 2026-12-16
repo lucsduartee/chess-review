@@ -205,3 +205,16 @@ fn each_class_has_a_symbol_a_name_and_an_error_severity() {
         );
     }
 }
+
+#[test]
+fn the_engines_own_move_is_never_a_miss() {
+    let own_move = analysis::MoveFacts {
+        mover: White,
+        best: Score::Cp(300),
+        second: None,
+        played: Score::Cp(0),
+        played_best: true,
+        after_opponent_error: true,
+    };
+    assert_eq!(analysis::classify(&own_move), analysis::MoveClass::Best);
+}

@@ -160,7 +160,11 @@ pub fn classify(facts: &MoveFacts) -> MoveClass {
         class_for_loss(loss)
     };
     // Miss: the opponent's error had handed over a win, and this move gives it back.
-    if facts.after_opponent_error && points(facts.best) >= WINNING && loss >= MISS_LOSS {
+    if !facts.played_best
+        && facts.after_opponent_error
+        && points(facts.best) >= WINNING
+        && loss >= MISS_LOSS
+    {
         return MoveClass::Miss;
     }
     // Great: the only move that keeps a better outcome (losing → level, level → winning).
