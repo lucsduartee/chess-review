@@ -124,14 +124,15 @@ impl Engine {
         let mut best_lines = BTreeMap::new();
         loop {
             match self.next_event().await? {
-                // Bound scores and partial lines are not final evaluations: skip them.
+                // Bound scores are not final evaluations: skip them. A terminal
+                // position (mate or stalemate) comes with a score and no pv.
                 UciEvent::Info(Info {
                     depth,
                     multipv,
                     score: Some(score),
                     bound: None,
                     pv,
-                }) if !pv.is_empty() => {
+                }) => {
                     best_lines.insert(
                         multipv,
                         Line {

@@ -1,6 +1,7 @@
 #![cfg(target_arch = "wasm32")]
 
 use chess_review::engine::{Engine, EngineError};
+use chess_review::uci::Score;
 use futures::future::select;
 use futures::pin_mut;
 use wasm_bindgen_futures::JsFuture;
@@ -58,4 +59,16 @@ async fn a_script_that_fails_to_load_is_a_worker_error() {
         "expected a worker error, got {:?}",
         result.err()
     );
+}
+
+#[wasm_bindgen_test]
+async fn a_checkmated_position_is_evaluated_as_mate_in_zero() {
+    let mut engine = spawn_engine().await;
+    let fools_mate = "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3";
+
+    let analysis = engine.analyse(fools_mate, 10, 1).await.unwrap();
+
+    assert_eq!(analysis.best_move, None);
+    assert_eq!(analysis.lines.len(), 1);
+    assert_eq!(analysis.lines[0].score, Score::Mate(0));
 }
