@@ -158,3 +158,46 @@ async fn the_eval_bar_tells_its_score_to_screen_readers() {
     let score = find(&picker, ".eval-score").text_content();
     assert_eq!(bar.get_attribute("aria-valuetext"), score);
 }
+
+#[wasm_bindgen_test]
+async fn coordinates_sit_on_rank_1_and_file_a_and_pieces_ask_for_text_glyphs() {
+    let picker = mount_picker();
+    search(&picker, "scholarsmate");
+    wait_for_text(&picker, "ul.games", "1-0").await;
+    find(&picker, "ul.games button.game").click();
+    wait_for_text(&picker, ".opened-game .moves", "Nf6").await;
+
+    let coord = |label: &str| {
+        let all = picker.query_selector_all("svg.board text.coord").unwrap();
+        (0..all.length())
+            .map(|i| all.get(i).unwrap().dyn_into::<web_sys::Element>().unwrap())
+            .find(|e| e.text_content().as_deref() == Some(label))
+            .unwrap()
+    };
+    let at = |e: &web_sys::Element, name| e.get_attribute(name).unwrap().parse::<f32>().unwrap();
+    assert!(at(&coord("h"), "y") > 7.0 && at(&coord("h"), "x") > 7.0);
+    assert!(at(&coord("8"), "x") < 1.0 && at(&coord("8"), "y") < 1.0);
+
+    let piece = picker
+        .query_selector("svg.board text.piece")
+        .unwrap()
+        .unwrap()
+        .text_content()
+        .unwrap();
+    assert_eq!(piece.chars().count(), 2, "{piece:?}");
+    assert!(piece.ends_with('\u{FE0E}'), "{piece:?}");
+}
+
+#[wasm_bindgen_test]
+async fn a_game_without_the_user_shows_both_players_and_no_outcome() {
+    let picker = mount_picker();
+    search(&picker, "missingmonth");
+    wait_for_text(&picker, "ul.games", "variantsonly").await;
+
+    let row = find(&picker, "ul.games button.game");
+    assert_eq!(
+        find(&row, ".opponent").text_content().as_deref(),
+        Some("variantsonly (1) vs b (1)")
+    );
+    assert_eq!(row.get_attribute("data-outcome"), None);
+}
