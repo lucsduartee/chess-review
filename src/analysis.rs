@@ -4,6 +4,8 @@
 
 use shakmaty::Color;
 
+use crate::move_tree::NodeId;
+
 /// Winning chances in [-1, 1] for a centipawn score, as scalachess `WinPercent.winningChances`.
 pub fn winning_chances(cp: i32) -> f64 {
     const MULTIPLIER: f64 = -0.00368208; // https://github.com/lichess-org/lila/pull/11148
@@ -107,4 +109,56 @@ fn cp_advice(prev: Score, next: Score, mover: Color) -> Option<Judgment> {
     .into_iter()
     .find(|&(threshold, _)| threshold <= drop)
     .map(|(_, judgment)| judgment)
+}
+
+/// One evaluated position of the main line and the judgment of the move that reached it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MoveReview {
+    pub node: NodeId,
+    /// From White's point of view.
+    pub score: Score,
+    /// The engine's best move from this position, in UCI.
+    pub best_move: Option<String>,
+    /// `None` at the root and for good moves.
+    pub judgment: Option<Judgment>,
+}
+
+#[cfg(target_arch = "wasm32")]
+#[derive(Debug, PartialEq, Eq)]
+pub enum AnalysisError {
+    Engine(crate::engine::EngineError),
+    /// The engine answered without any line for this position.
+    NoLine(NodeId),
+}
+
+/// Evaluates the root and every main-line position, one engine line each, and judges each move.
+#[cfg(target_arch = "wasm32")]
+pub async fn analyse_game(
+    engine: &mut crate::engine::Engine,
+    tree: &crate::move_tree::MoveTree,
+    depth: u32,
+) -> Result<Vec<MoveReview>, AnalysisError> {
+    use shakmaty::Position;
+
+    let mut reviews: Vec<MoveReview> = Vec::new();
+    for node in std::iter::once(tree.root()).chain(tree.mainline()) {
+        let analysis = engine
+            .analyse(&tree.fen(node), depth, 1)
+            .await
+            .map_err(AnalysisError::Engine)?;
+        let line = analysis.lines.first().ok_or(AnalysisError::NoLine(node))?;
+        let score = Score::from_engine(line.score.clone(), tree.position(node).turn());
+        // The mover is the side to move in the parent position.
+        let judgment = tree
+            .parent(node)
+            .zip(reviews.last())
+            .and_then(|(parent, prev)| judge(prev.score, score, tree.position(parent).turn()));
+        reviews.push(MoveReview {
+            node,
+            score,
+            best_move: analysis.best_move,
+            judgment,
+        });
+    }
+    Ok(reviews)
 }
