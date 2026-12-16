@@ -1,0 +1,48 @@
+#![cfg(target_arch = "wasm32")]
+
+use chess_review::engine::Engine;
+use futures::future::select;
+use futures::pin_mut;
+use wasm_bindgen_futures::JsFuture;
+use wasm_bindgen_test::*;
+
+wasm_bindgen_test_configure!(run_in_browser);
+
+const ENGINE_URL: &str = "engine/stockfish-19-lite-single.js";
+const TIMEOUT_MS: u32 = 30_000;
+const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+const MATE_IN_ONE: &str = "6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1";
+
+// The test runner wraps `Worker` in a blob; see tests/engine_acceptance.rs and CLAUDE.md.
+async fn spawn_engine() -> Engine {
+    js_sys::eval("globalThis.Worker = Worker.prototype.constructor").unwrap();
+    Engine::spawn(ENGINE_URL, TIMEOUT_MS)
+        .await
+        .expect("engine should start")
+}
+
+async fn sleep(ms: i32) {
+    let promise = js_sys::Promise::new(&mut |resolve, _| {
+        web_sys::window()
+            .unwrap()
+            .set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, ms)
+            .unwrap();
+    });
+    JsFuture::from(promise).await.unwrap();
+}
+
+#[wasm_bindgen_test]
+async fn a_cancelled_analysis_does_not_leak_into_the_next() {
+    let mut engine = spawn_engine().await;
+    {
+        let slow = engine.analyse(START, 18, 5);
+        let cancel = sleep(300);
+        pin_mut!(slow, cancel);
+        select(slow, cancel).await;
+    }
+
+    let analysis = engine.analyse(MATE_IN_ONE, 10, 1).await.unwrap();
+
+    assert_eq!(analysis.best_move.as_deref(), Some("a1a8"));
+    assert_eq!(analysis.lines.len(), 1);
+}

@@ -51,6 +51,8 @@ pub struct Engine {
     worker: Worker,
     messages: UnboundedReceiver<Message>,
     timeout_ms: i32,
+    // A `go` was sent and its `bestmove` not read yet (e.g. the caller dropped `analyse`).
+    searching: bool,
     // JS calls these until the worker is terminated, so the engine keeps them alive.
     _on_message: Closure<dyn FnMut(MessageEvent)>,
     _on_error: Closure<dyn FnMut(ErrorEvent)>,
@@ -81,6 +83,7 @@ impl Engine {
             worker,
             messages,
             timeout_ms: i32::try_from(timeout_ms).unwrap_or(i32::MAX),
+            searching: false,
             _on_message: on_message,
             _on_error: on_error,
         };
@@ -99,10 +102,18 @@ impl Engine {
         if fen.chars().any(char::is_control) {
             return Err(EngineError::InvalidFen);
         }
+        // The worker runs `isready` and `position` even mid-search, so a search left running
+        // would answer this analysis. Stop it and drain its output first.
+        if self.searching {
+            self.send("stop")?;
+            while !matches!(self.next_event().await?, UciEvent::BestMove { .. }) {}
+            self.searching = false;
+        }
         self.send(&format!("setoption name MultiPV value {lines}"))?;
         self.send("isready")?;
         self.wait_for(UciEvent::ReadyOk).await?;
         self.send(&format!("position fen {fen}"))?;
+        self.searching = true;
         self.send(&format!("go depth {depth}"))?;
 
         let mut best_lines = BTreeMap::new();
@@ -127,6 +138,7 @@ impl Engine {
                     );
                 }
                 UciEvent::BestMove { mv, .. } => {
+                    self.searching = false;
                     return Ok(Analysis {
                         best_move: mv,
                         lines: best_lines.into_values().collect(),
