@@ -41,6 +41,19 @@ impl Score {
         }
     }
 
+    /// `color`'s expected result from this White-point-of-view score: 1 a win, 0 a loss,
+    /// 0.5 level. Chess.com's expected points also weigh the players' ratings, which
+    /// this approximation leaves out.
+    pub fn expected_points(self, color: Color) -> f64 {
+        match self.pov(color) {
+            Score::Cp(cp) => (1.0 + winning_chances(cp)) / 2.0,
+            Score::Mate(moves) if moves > 0 => 1.0,
+            Score::MateGiven => 1.0,
+            // Mated, or about to be.
+            Score::Mate(_) => 0.0,
+        }
+    }
+
     fn invert(self) -> Score {
         match self {
             Score::Cp(cp) => Score::Cp(-cp),

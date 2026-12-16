@@ -208,3 +208,17 @@ fn winning_chances_at_the_cp_ceiling() {
         -0.950_894_872_682_864_5
     ));
 }
+
+#[test]
+fn expected_points_give_each_side_its_share_of_the_result() {
+    assert!(close(Score::Cp(100).expected_points(White), 0.5910258971916128));
+    assert!(close(Score::Cp(100).expected_points(Black), 0.4089741028083872));
+    assert_eq!(Score::Cp(0).expected_points(Black), 0.5);
+    assert_eq!(Score::Mate(3).expected_points(White), 1.0);
+    assert_eq!(Score::Mate(3).expected_points(Black), 0.0);
+    assert_eq!(Score::Mate(-2).expected_points(White), 0.0);
+    assert_eq!(Score::MateGiven.expected_points(White), 1.0);
+    assert_eq!(Score::MateGiven.expected_points(Black), 0.0);
+    assert_eq!(Score::Mate(0).expected_points(White), 0.0);
+    assert_eq!(Score::Mate(0).expected_points(Black), 1.0);
+}
