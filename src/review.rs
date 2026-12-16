@@ -169,6 +169,34 @@ pub fn GameReview(tree: MoveTree) -> impl IntoView {
             }
         })
         .collect_view();
+    // Files along rank 1 (bottom-right corner), ranks along file a (top-left corner).
+    let coords = Square::ALL
+        .into_iter()
+        .filter_map(|square| {
+            let (x, y) = board::square_xy(square);
+            let on = if (x + y) % 2 == 0 {
+                "coord on-light"
+            } else {
+                "coord on-dark"
+            };
+            let (x, y) = (f32::from(x), f32::from(y));
+            let file = (y == 7.0).then(|| {
+                view! {
+                    <text class=on x=x + 0.95 y=y + 0.95 text-anchor="end">
+                        {square.file().char().to_string()}
+                    </text>
+                }
+            });
+            let rank = (x == 0.0).then(|| {
+                view! {
+                    <text class=on x=x + 0.05 y=y + 0.22>
+                        {square.rank().char().to_string()}
+                    </text>
+                }
+            });
+            (file.is_some() || rank.is_some()).then(|| view! { {file} {rank} })
+        })
+        .collect_view();
     let pieces = move || {
         tree.with(|tree| {
             tree.position(current.get())
@@ -176,9 +204,14 @@ pub fn GameReview(tree: MoveTree) -> impl IntoView {
                 .iter()
                 .map(|(square, piece)| {
                     let (x, y) = board::square_xy(square);
+                    let class = match piece.color {
+                        Color::White => "piece white",
+                        Color::Black => "piece black",
+                    };
+                    // U+FE0E asks for the text glyph: iOS draws a bare ♟ as an emoji.
                     view! {
-                        <text class="piece" x=f32::from(x) + 0.5 y=f32::from(y) + 0.78>
-                            {board::piece_glyph(piece).to_string()}
+                        <text class=class x=f32::from(x) + 0.5 y=f32::from(y) + 0.78>
+                            {format!("{}\u{FE0E}", board::piece_glyph(piece))}
                         </text>
                     }
                 })
@@ -241,6 +274,7 @@ pub fn GameReview(tree: MoveTree) -> impl IntoView {
                         </marker>
                     </defs>
                     {squares}
+                    {coords}
                     {pieces}
                     {arrows}
                 </svg>
