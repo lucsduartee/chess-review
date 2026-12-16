@@ -30,7 +30,10 @@ pub enum UciEvent {
 pub fn parse_line(line: &str) -> UciEvent {
     let mut tokens = line.split_whitespace();
     match tokens.next() {
-        Some("info") => UciEvent::Info(parse_info(tokens)),
+        // "info string" carries free text, not search data
+        Some("info") if tokens.clone().next() != Some("string") => {
+            UciEvent::Info(parse_info(tokens))
+        }
         _ => UciEvent::Other,
     }
 }

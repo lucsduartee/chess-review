@@ -52,3 +52,22 @@ fn marks_a_lowerbound_score_as_not_exact() {
     assert_eq!(info.score, Some(Score::Centipawns(40)));
     assert_eq!(info.bound, Some(Bound::Lower));
 }
+
+#[test]
+fn keeps_an_info_without_score_or_pv_empty() {
+    let event = parse_line("info depth 1 currmove e2e4 currmovenumber 1");
+
+    let UciEvent::Info(info) = event else {
+        panic!("expected an info event, got {event:?}");
+    };
+    assert_eq!(info.score, None);
+    assert!(info.pv.is_empty());
+}
+
+#[test]
+fn treats_an_info_string_as_other() {
+    assert_eq!(
+        parse_line("info string NNUE evaluation using nn-37f18f62d772.nnue enabled"),
+        UciEvent::Other
+    );
+}
