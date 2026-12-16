@@ -81,7 +81,7 @@ async fn analysing_an_opened_game_marks_the_blunder() {
     js_sys::eval("globalThis.Worker = Worker.prototype.constructor").unwrap();
     let picker = mount_picker();
     search(&picker, "scholarsmate");
-    wait_for_text(&picker, "ul.games", "scholarsmate").await;
+    wait_for_text(&picker, "ul.games", "1-0").await;
     find(&picker, "ul.games button.game").click();
     wait_for_text(&picker, ".opened-game .moves", "Nf6").await;
 
@@ -110,7 +110,7 @@ async fn arrow_keys_with_a_modifier_stay_with_the_browser() {
     const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
     let picker = mount_picker();
     search(&picker, "scholarsmate");
-    wait_for_text(&picker, "ul.games", "scholarsmate").await;
+    wait_for_text(&picker, "ul.games", "1-0").await;
     find(&picker, "ul.games button.game").click();
     wait_for_text(&picker, ".opened-game .moves", "Nf6").await;
     let board_fen = || {
