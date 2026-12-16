@@ -114,14 +114,35 @@ pub struct MoveFacts {
     pub after_opponent_error: bool,
 }
 
+/// Expected points below which a side is losing, and from which it is winning. Ours:
+/// Chess.com's thresholds depend on the rating and are not published.
+const LOSING: f64 = 0.30;
+const WINNING: f64 = 0.70;
+/// Expected points the second line must give up for the best move to be Great.
+const GREAT_GAP: f64 = 0.10;
+
 /// Classifies a move by the expected points it lost against the best line.
 pub fn classify(facts: &MoveFacts) -> MoveClass {
-    if facts.played_best {
-        return MoveClass::Best;
+    let points = |score: Score| score.expected_points(facts.mover);
+    let loss = (points(facts.best) - points(facts.played)).max(0.0);
+    let class = if facts.played_best {
+        MoveClass::Best
+    } else {
+        class_for_loss(loss)
+    };
+    // Great: the only move that keeps a better outcome (losing → level, level → winning).
+    let only_good_move = facts.second.is_some_and(|second| {
+        let (best, second) = (points(facts.best), points(second));
+        best - second >= GREAT_GAP && outcome(best) > outcome(second)
+    });
+    if class == MoveClass::Best && only_good_move {
+        MoveClass::Great
+    } else {
+        class
     }
-    let loss = (facts.best.expected_points(facts.mover)
-        - facts.played.expected_points(facts.mover))
-    .max(0.0);
+}
+
+fn class_for_loss(loss: f64) -> MoveClass {
     // Chess.com prints losses with two decimals: below 0.005 reads 0.00, the Best range.
     [
         (0.005, MoveClass::Best),
@@ -133,6 +154,11 @@ pub fn classify(facts: &MoveFacts) -> MoveClass {
     .into_iter()
     .find(|&(cut, _)| loss < cut)
     .map_or(MoveClass::Blunder, |(_, class)| class)
+}
+
+/// 0 losing, 1 level, 2 winning.
+fn outcome(points: f64) -> u8 {
+    u8::from(points >= LOSING) + u8::from(points >= WINNING)
 }
 
 /// From White's point of view: `+0.35`, `#3` (White mates), `#-2` (Black mates),

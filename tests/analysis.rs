@@ -265,3 +265,28 @@ fn the_engines_own_move_is_best_even_when_the_next_search_sees_less() {
     };
     assert_eq!(analysis::classify(&played_best), analysis::MoveClass::Best);
 }
+
+fn best_move(mover: shakmaty::Color, best: i32, second: Option<i32>) -> analysis::MoveClass {
+    analysis::classify(&analysis::MoveFacts {
+        mover,
+        best: Score::Cp(best),
+        second: second.map(Score::Cp),
+        played: Score::Cp(best),
+        played_best: true,
+        after_opponent_error: false,
+    })
+}
+
+#[test]
+fn a_best_move_that_alone_keeps_a_better_outcome_is_great() {
+    use analysis::MoveClass::{Best, Great};
+    // Expected points (Python): 0 → .50 level vs -231 → .2993 losing; 300 → .7511 winning
+    // vs 100 → .591 level; 600 → .9011 vs 300 → .7511 both winning; 240 → .7076 winning
+    // vs 200 → .6762 level, only .0314 apart.
+    assert_eq!(best_move(White, 0, Some(-231)), Great);
+    assert_eq!(best_move(White, 300, Some(100)), Great);
+    assert_eq!(best_move(Black, -300, Some(-100)), Great);
+    assert_eq!(best_move(White, 600, Some(300)), Best);
+    assert_eq!(best_move(White, 240, Some(200)), Best);
+    assert_eq!(best_move(White, 0, None), Best);
+}
