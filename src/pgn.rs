@@ -10,6 +10,8 @@ use crate::move_tree::{MoveTree, NodeId};
 pub enum PgnError {
     /// The input holds no game.
     NoGame,
+    /// The move at `ply` (1 = White's first move) is not legal in its position.
+    IllegalMove { ply: usize, san: String },
 }
 
 pub fn import(pgn: &str) -> Result<MoveTree, PgnError> {
@@ -17,7 +19,7 @@ pub fn import(pgn: &str) -> Result<MoveTree, PgnError> {
     reader
         .read_game(&mut Importer)
         .unwrap()
-        .ok_or(PgnError::NoGame)
+        .ok_or(PgnError::NoGame)?
 }
 
 struct Importer;
@@ -25,7 +27,7 @@ struct Importer;
 impl Visitor for Importer {
     type Tags = ();
     type Movetext = (MoveTree, NodeId);
-    type Output = MoveTree;
+    type Output = Result<MoveTree, PgnError>;
 
     fn begin_tags(&mut self) -> ControlFlow<Self::Output, Self::Tags> {
         ControlFlow::Continue(())
@@ -42,11 +44,19 @@ impl Visitor for Importer {
         (tree, node): &mut Self::Movetext,
         san_plus: SanPlus,
     ) -> ControlFlow<Self::Output> {
-        *node = tree.play_san(*node, &san_plus.san).unwrap();
-        ControlFlow::Continue(())
+        match tree.play_san(*node, &san_plus.san) {
+            Ok(next) => {
+                *node = next;
+                ControlFlow::Continue(())
+            }
+            Err(_) => ControlFlow::Break(Err(PgnError::IllegalMove {
+                ply: tree.mainline().len() + 1,
+                san: san_plus.to_string(),
+            })),
+        }
     }
 
     fn end_game(&mut self, (tree, _): Self::Movetext) -> Self::Output {
-        tree
+        Ok(tree)
     }
 }

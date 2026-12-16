@@ -17,3 +17,14 @@ fn imports_the_main_line_of_a_game() {
 fn empty_input_has_no_game() {
     assert_eq!(pgn::import("").err(), Some(PgnError::NoGame));
 }
+
+#[test]
+fn an_illegal_move_is_reported_with_its_ply() {
+    assert_eq!(
+        pgn::import("1. e4 e5 2. Ke3 *").err(),
+        Some(PgnError::IllegalMove {
+            ply: 3,
+            san: "Ke3".to_string()
+        })
+    );
+}
