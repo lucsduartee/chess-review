@@ -222,3 +222,37 @@ fn expected_points_give_each_side_its_share_of_the_result() {
     assert_eq!(Score::Mate(0).expected_points(White), 0.0);
     assert_eq!(Score::Mate(0).expected_points(Black), 1.0);
 }
+
+fn facts(mover: shakmaty::Color, played: Score) -> analysis::MoveFacts {
+    analysis::MoveFacts {
+        mover,
+        best: Score::Cp(0),
+        second: None,
+        played,
+        played_best: false,
+        after_opponent_error: false,
+    }
+}
+
+#[test]
+fn the_expected_points_lost_pick_the_class() {
+    use analysis::MoveClass::*;
+    // Losses against a level best line, from Python: -5 → .0046, -6 → .0055, -21 → .0193,
+    // -22 → .0202, -54 → .0495, -55 → .0505, -110 → .0999, -111 → .1008, -230 → .1999, -231 → .2007.
+    let cases = [
+        (-5, Best),
+        (-6, Excellent),
+        (-21, Excellent),
+        (-22, Good),
+        (-54, Good),
+        (-55, Inaccuracy),
+        (-110, Inaccuracy),
+        (-111, Mistake),
+        (-230, Mistake),
+        (-231, Blunder),
+    ];
+    for (cp, class) in cases {
+        assert_eq!(analysis::classify(&facts(White, Score::Cp(cp))), class, "White {cp}");
+        assert_eq!(analysis::classify(&facts(Black, Score::Cp(-cp))), class, "Black {cp}");
+    }
+}

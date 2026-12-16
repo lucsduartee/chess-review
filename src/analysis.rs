@@ -82,6 +82,56 @@ impl Judgment {
     }
 }
 
+/// A move on Chess.com's expected-points scale ("How are moves classified?", Classification
+/// V2: https://support.chess.com/en/articles/8572705), best first. Brilliant, Tricky and Book
+/// are not detected.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MoveClass {
+    Great,
+    Best,
+    Excellent,
+    Good,
+    Inaccuracy,
+    Mistake,
+    Blunder,
+    Miss,
+}
+
+/// What the engine said about a move: the parent position's lines and the score after it,
+/// all from White's point of view.
+#[derive(Clone, Copy, Debug)]
+pub struct MoveFacts {
+    pub mover: Color,
+    /// The best line of the position the move was played from.
+    pub best: Score,
+    /// The second line there, when the position had one.
+    pub second: Option<Score>,
+    /// The position after the move.
+    pub played: Score,
+    /// The move is the engine's best move.
+    pub played_best: bool,
+    /// The opponent's previous move was a Mistake or worse.
+    pub after_opponent_error: bool,
+}
+
+/// Classifies a move by the expected points it lost against the best line.
+pub fn classify(facts: &MoveFacts) -> MoveClass {
+    let loss = (facts.best.expected_points(facts.mover)
+        - facts.played.expected_points(facts.mover))
+    .max(0.0);
+    // Chess.com prints losses with two decimals: below 0.005 reads 0.00, the Best range.
+    [
+        (0.005, MoveClass::Best),
+        (0.02, MoveClass::Excellent),
+        (0.05, MoveClass::Good),
+        (0.10, MoveClass::Inaccuracy),
+        (0.20, MoveClass::Mistake),
+    ]
+    .into_iter()
+    .find(|&(cut, _)| loss < cut)
+    .map_or(MoveClass::Blunder, |(_, class)| class)
+}
+
 /// From White's point of view: `+0.35`, `#3` (White mates), `#-2` (Black mates),
 /// `1-0` / `0-1` once a side is checkmated.
 impl std::fmt::Display for Score {
