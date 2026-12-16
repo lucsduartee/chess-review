@@ -7,11 +7,17 @@ use pgn_reader::{Reader, SanPlus, Visitor};
 use crate::move_tree::{MoveTree, NodeId};
 
 #[derive(Debug, PartialEq, Eq)]
-pub enum PgnError {}
+pub enum PgnError {
+    /// The input holds no game.
+    NoGame,
+}
 
 pub fn import(pgn: &str) -> Result<MoveTree, PgnError> {
     let mut reader = Reader::new(pgn.as_bytes());
-    Ok(reader.read_game(&mut Importer).unwrap().unwrap())
+    reader
+        .read_game(&mut Importer)
+        .unwrap()
+        .ok_or(PgnError::NoGame)
 }
 
 struct Importer;

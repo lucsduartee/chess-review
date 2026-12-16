@@ -12,3 +12,8 @@ fn sans(movetext: &str) -> Vec<String> {
 fn imports_the_main_line_of_a_game() {
     assert_eq!(sans("1. e4 e5 2. Nf3 *"), ["e4", "e5", "Nf3"]);
 }
+
+#[test]
+fn empty_input_has_no_game() {
+    assert_eq!(pgn::import("").err(), Some(PgnError::NoGame));
+}
