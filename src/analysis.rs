@@ -149,7 +149,8 @@ pub fn classify(facts: &MoveFacts) -> MoveClass {
     } else {
         class_for_loss(loss)
     };
-    // Miss: the opponent's error had handed over a win, and this move gives it back.
+    // Miss: after the opponent's error the best line was winning, and this move gave up
+    // at least a Mistake's worth.
     if !facts.played_best
         && facts.after_opponent_error
         && points(facts.best) >= WINNING
