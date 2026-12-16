@@ -1,9 +1,60 @@
 //! Chess.com PubAPI: usernames, paths and the JSON of archives and monthly games.
 
+use serde::Deserialize;
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum ChessComError {
     /// Not 3–25 characters of `a-z`, `0-9`, `_` or `-`; it would go into a URL path.
     InvalidUsername,
+    /// An archive URL that does not end in `/YYYY/MM`.
+    BadArchive,
+    /// The response is not the JSON the API documents.
+    Json(String),
+}
+
+/// A month of games; ordering is chronological.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Month {
+    pub year: u16,
+    pub month: u8,
+}
+
+#[derive(Deserialize)]
+struct Archives {
+    archives: Vec<String>,
+}
+
+/// The months listed in an archives response, newest first.
+pub fn months(archives_json: &str) -> Result<Vec<Month>, ChessComError> {
+    let archives: Archives =
+        serde_json::from_str(archives_json).map_err(|err| ChessComError::Json(err.to_string()))?;
+    let mut months = archives
+        .archives
+        .iter()
+        .map(|url| month_of(url))
+        .collect::<Result<Vec<_>, _>>()?;
+    months.sort_unstable_by(|a, b| b.cmp(a));
+    Ok(months)
+}
+
+fn month_of(archive_url: &str) -> Result<Month, ChessComError> {
+    let mut segments = archive_url.rsplit('/');
+    let (Some(month), Some(year)) = (segments.next(), segments.next()) else {
+        return Err(ChessComError::BadArchive);
+    };
+    let digits = |s: &str, len: usize| s.len() == len && s.bytes().all(|b| b.is_ascii_digit());
+    if !digits(year, 4) || !digits(month, 2) {
+        return Err(ChessComError::BadArchive);
+    }
+    let month = Month {
+        year: year.parse().map_err(|_| ChessComError::BadArchive)?,
+        month: month.parse().map_err(|_| ChessComError::BadArchive)?,
+    };
+    if (1..=12).contains(&month.month) {
+        Ok(month)
+    } else {
+        Err(ChessComError::BadArchive)
+    }
 }
 
 /// Normalizes what the user typed into a username safe to put in an API path.
