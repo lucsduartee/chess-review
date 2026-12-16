@@ -250,6 +250,7 @@ pub fn GameReview(tree: MoveTree) -> impl IntoView {
                 <div
                     class="eval-bar"
                     role="meter"
+                    aria-label="Avaliação"
                     aria-valuemin="0"
                     aria-valuemax="100"
                     aria-valuenow=share
