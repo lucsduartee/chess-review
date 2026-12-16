@@ -130,7 +130,7 @@ pub fn games(month_json: &str) -> Result<Vec<GameSummary>, ChessComError> {
         .into_iter()
         .filter(|game| game.rules == "chess")
         .collect();
-    games.sort_by(|a, b| b.end_time.cmp(&a.end_time));
+    games.sort_by_key(|game| std::cmp::Reverse(game.end_time));
     Ok(games)
 }
 

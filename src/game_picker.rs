@@ -68,7 +68,125 @@ pub fn move_text(tree: &MoveTree) -> String {
     text.join(" ")
 }
 
+/// What the panel below the list shows after a click.
+#[derive(Clone)]
+enum Opened {
+    Game { title: String, moves: String },
+    Failed,
+}
+
+fn row_label(game: &GameSummary) -> String {
+    let date = js_sys::Date::new(&wasm_bindgen::JsValue::from_f64(
+        game.end_time as f64 * 1000.0,
+    ))
+    .to_locale_date_string("pt-BR", &wasm_bindgen::JsValue::UNDEFINED);
+    format!(
+        "{} ({}) vs {} ({}) · {} · {} · {}",
+        game.white.username,
+        game.white.rating,
+        game.black.username,
+        game.black.rating,
+        game.result(),
+        game.time_class,
+        String::from(date)
+    )
+}
+
+fn open(game: &GameSummary) -> Opened {
+    match chesscom::open(game) {
+        Ok(tree) => Opened::Game {
+            title: format!(
+                "{} vs {} · {}",
+                game.white.username,
+                game.black.username,
+                game.result()
+            ),
+            moves: move_text(&tree),
+        },
+        Err(_) => Opened::Failed,
+    }
+}
+
 #[component]
 pub fn GamePicker(#[prop(into)] api_base: String) -> impl IntoView {
-    let _ = api_base;
+    let api_base = StoredValue::new(api_base);
+    let username = RwSignal::new(String::new());
+    let searching = RwSignal::new(false);
+    let status = RwSignal::new(None::<String>);
+    let games = RwSignal::new(Vec::<GameSummary>::new());
+    let opened = RwSignal::new(None::<Opened>);
+
+    let on_submit = move |event: leptos::ev::SubmitEvent| {
+        event.prevent_default();
+        // One search at a time: no parallel requests, no stale result overwriting a newer one.
+        if searching.get_untracked() {
+            return;
+        }
+        searching.set(true);
+        status.set(Some("Buscando…".to_string()));
+        games.set(Vec::new());
+        opened.set(None);
+        let input = username.get_untracked();
+        leptos::task::spawn_local(async move {
+            match search(&api_base.get_value(), &input).await {
+                Ok(found) => {
+                    status.set(None);
+                    games.set(found);
+                }
+                Err(err) => status.set(Some(err.to_string())),
+            }
+            searching.set(false);
+        });
+    };
+
+    view! {
+        <section class="game-picker">
+            <form on:submit=on_submit>
+                <input
+                    class="username"
+                    placeholder="usuário do Chess.com"
+                    prop:value=move || username.get()
+                    on:input=move |event| username.set(event_target_value(&event))
+                />
+                <button class="search" type="submit" disabled=move || searching.get()>
+                    "Buscar"
+                </button>
+            </form>
+            <p class="status">{move || status.get()}</p>
+            <ul class="games">
+                {move || {
+                    games
+                        .get()
+                        .into_iter()
+                        .map(|game| {
+                            let label = row_label(&game);
+                            view! {
+                                <li>
+                                    <button class="game" on:click=move |_| opened.set(Some(open(&game)))>
+                                        {label}
+                                    </button>
+                                </li>
+                            }
+                        })
+                        .collect_view()
+                }}
+            </ul>
+            {move || match opened.get() {
+                Some(Opened::Game { title, moves }) => {
+                    view! {
+                        <div class="opened-game">
+                            <h2>{title}</h2>
+                            <p class="moves">{moves}</p>
+                        </div>
+                    }
+                        .into_any()
+                }
+                Some(Opened::Failed) => {
+                    view! { <p class="opened-game error">"Não foi possível abrir a partida"</p> }
+                        .into_any()
+                }
+                None => ().into_any(),
+            }}
+        </section>
+    }
 }

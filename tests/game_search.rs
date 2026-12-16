@@ -32,3 +32,11 @@ async fn a_user_without_months_has_no_games() {
         Err(SearchError::NoGames)
     );
 }
+
+#[wasm_bindgen_test]
+async fn an_unknown_user_is_not_found() {
+    assert_eq!(
+        game_picker::search(API_BASE, "nosuchuser").await,
+        Err(SearchError::Http(HttpError::NotFound))
+    );
+}
