@@ -56,3 +56,16 @@ fn replaying_an_existing_move_returns_its_node() {
     assert_eq!(again, first);
     assert_eq!(tree.children(root), &[first]);
 }
+
+#[test]
+fn each_node_records_its_move_in_san_and_uci() {
+    let mut tree = MoveTree::new();
+    let root = tree.root();
+
+    let node = tree.play(root, "g1f3").unwrap();
+
+    assert_eq!(tree.san(node), Some("Nf3"));
+    assert_eq!(tree.uci(node).as_deref(), Some("g1f3"));
+    assert_eq!(tree.san(root), None);
+    assert_eq!(tree.uci(root), None);
+}

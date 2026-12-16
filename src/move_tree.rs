@@ -2,8 +2,9 @@
 //! the others are variations.
 
 use shakmaty::fen::Fen;
+use shakmaty::san::SanPlus;
 use shakmaty::uci::UciMove;
-use shakmaty::{Chess, EnPassantMode, Move, Position};
+use shakmaty::{CastlingMode, Chess, EnPassantMode, Move, Position};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NodeId(usize);
@@ -20,6 +21,8 @@ struct Node {
     position: Chess,
     /// The move that led here; `None` at the root.
     mv: Option<Move>,
+    /// `mv` in SAN with its check or mate suffix, as written in PGN.
+    san: Option<String>,
     parent: Option<NodeId>,
     children: Vec<NodeId>,
 }
@@ -40,6 +43,7 @@ impl MoveTree {
             nodes: vec![Node {
                 position: Chess::default(),
                 mv: None,
+                san: None,
                 parent: None,
                 children: Vec::new(),
             }],
@@ -65,11 +69,12 @@ impl MoveTree {
             return Ok(existing);
         }
         let mut next = position.clone();
-        next.play_unchecked(mv);
+        let san = SanPlus::from_move_and_play_unchecked(&mut next, mv).to_string();
         let id = NodeId(self.nodes.len());
         self.nodes.push(Node {
             position: next,
             mv: Some(mv),
+            san: Some(san),
             parent: Some(from),
             children: Vec::new(),
         });
@@ -83,6 +88,16 @@ impl MoveTree {
 
     pub fn parent(&self, id: NodeId) -> Option<NodeId> {
         self.nodes[id.0].parent
+    }
+
+    pub fn san(&self, id: NodeId) -> Option<&str> {
+        self.nodes[id.0].san.as_deref()
+    }
+
+    pub fn uci(&self, id: NodeId) -> Option<String> {
+        self.nodes[id.0]
+            .mv
+            .map(|mv| mv.to_uci(CastlingMode::Standard).to_string())
     }
 
     pub fn fen(&self, id: NodeId) -> String {
