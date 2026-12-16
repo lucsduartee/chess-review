@@ -12,6 +12,8 @@ pub struct NodeId(usize);
 pub enum MoveError {
     /// Well-formed UCI that is not a legal move in this position.
     Illegal,
+    /// Text that is not a UCI move at all.
+    InvalidUci,
 }
 
 struct Node {
@@ -45,7 +47,7 @@ impl MoveTree {
     pub fn play(&mut self, from: NodeId, uci: &str) -> Result<NodeId, MoveError> {
         let position = &self.nodes[from.0].position;
         let mv = UciMove::from_ascii(uci.as_bytes())
-            .unwrap()
+            .map_err(|_| MoveError::InvalidUci)?
             .to_move(position)
             .map_err(|_| MoveError::Illegal)?;
         let mut next = position.clone();

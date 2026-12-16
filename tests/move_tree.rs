@@ -25,3 +25,10 @@ fn a_null_move_is_illegal() {
 
     assert_eq!(tree.play(tree.root(), "0000"), Err(MoveError::Illegal));
 }
+
+#[test]
+fn malformed_uci_is_an_error() {
+    let mut tree = MoveTree::new();
+
+    assert_eq!(tree.play(tree.root(), "zz"), Err(MoveError::InvalidUci));
+}
