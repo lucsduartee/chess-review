@@ -157,7 +157,10 @@ async fn the_eval_bar_tells_its_score_to_screen_readers() {
     let bar = find(&picker, ".eval-bar");
     let score = find(&picker, ".eval-score").text_content();
     assert_eq!(bar.get_attribute("aria-valuetext"), score);
-    assert_eq!(bar.get_attribute("aria-label").as_deref(), Some("Avaliação"));
+    assert_eq!(
+        bar.get_attribute("aria-label").as_deref(),
+        Some("Avaliação")
+    );
 }
 
 #[wasm_bindgen_test]
