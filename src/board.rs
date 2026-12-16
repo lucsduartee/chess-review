@@ -1,5 +1,6 @@
 //! Geometry and labels for drawing a position, independent of the UI.
 
+use crate::analysis::{Score, winning_chances};
 use shakmaty::{Color, Piece, Role, Square};
 
 /// Column and row of `square` on an 8×8 grid seen from White: a8 is (0, 0), h1 is (7, 7).
@@ -21,5 +22,16 @@ pub fn piece_glyph(piece: Piece) -> char {
         Color::White => white,
         // The black symbols follow the white ones six code points later.
         Color::Black => char::from_u32(white as u32 + 6).unwrap_or(white),
+    }
+}
+
+/// White's part of the eval bar, from 0 (Black wins) to 1 (White wins).
+pub fn white_share(score: Score) -> f64 {
+    match score {
+        Score::Cp(cp) => (1.0 + winning_chances(cp)) / 2.0,
+        Score::Mate(moves) if moves > 0 => 1.0,
+        Score::MateGiven => 1.0,
+        // Black mates, or White is mated (`Mate(0)`).
+        Score::Mate(_) => 0.0,
     }
 }
