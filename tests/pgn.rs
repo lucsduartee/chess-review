@@ -56,3 +56,11 @@ fn nags_and_variations_are_skipped() {
         ["e4", "e5", "Nf3", "Nc6"]
     );
 }
+
+#[test]
+fn san_keeps_the_check_suffix_of_the_game() {
+    let tree = pgn::import(include_str!("fixtures/chesscom-game.pgn")).unwrap();
+
+    // 23. Qxc4+ is White's 23rd move: ply 45.
+    assert_eq!(tree.san(tree.mainline()[44]), Some("Qxc4+"));
+}
