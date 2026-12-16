@@ -48,3 +48,12 @@ fn two_clicks_make_a_uci_move_promoting_to_a_queen() {
     // Not a promotion: a pawn that does not reach the last rank.
     assert_eq!(board::move_uci(&pawns, Square::D2, Square::D3), "d2d3");
 }
+
+#[test]
+fn a_line_is_numbered_from_its_first_move() {
+    let tree = chess_review::pgn::import("1. e4 e5 2. Qh5 Nc6").unwrap();
+    let main = tree.mainline();
+    assert_eq!(board::line_text(&tree, &main[2..]), "2. Qh5 Nc6");
+    assert_eq!(board::line_text(&tree, &main[1..]), "1... e5 2. Qh5 Nc6");
+    assert_eq!(board::line_text(&tree, &[]), "");
+}

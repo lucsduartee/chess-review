@@ -1,6 +1,7 @@
 //! Geometry and labels for drawing a position, independent of the UI.
 
 use crate::analysis::{Score, winning_chances};
+use crate::move_tree::{MoveTree, NodeId};
 use shakmaty::{Chess, Color, Piece, Position, Rank, Role, Square};
 
 /// Column and row of `square` on an 8×8 grid seen from White: a8 is (0, 0), h1 is (7, 7).
@@ -41,4 +42,23 @@ pub fn move_uci(position: &Chess, from: Square, to: Square) -> String {
     let pawn = position.board().role_at(from) == Some(Role::Pawn);
     let promotes = pawn && matches!(to.rank(), Rank::First | Rank::Eighth);
     format!("{from}{to}{}", if promotes { "q" } else { "" })
+}
+
+/// `line` in SAN numbered from its first move: `2. Qh5 Nc6`, or `1... e5 2. Qh5` from Black.
+pub fn line_text(tree: &MoveTree, line: &[NodeId]) -> String {
+    let mut text = Vec::new();
+    for (index, &node) in line.iter().enumerate() {
+        let Some(parent) = tree.parent(node) else {
+            continue;
+        };
+        let before = tree.position(parent);
+        let number = before.fullmoves();
+        match before.turn() {
+            Color::White => text.push(format!("{number}.")),
+            Color::Black if index == 0 => text.push(format!("{number}...")),
+            Color::Black => {}
+        }
+        text.push(tree.san(node).unwrap_or_default().to_string());
+    }
+    text.join(" ")
 }
