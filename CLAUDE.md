@@ -26,3 +26,9 @@ CI (`.github/workflows/ci.yml`) runs on every PR: fmt, both clippy runs, `cargo 
 - Worker URL: in the app, resolve it against `document.baseURI` (`engine/stockfish-19-lite-single.js`), never `/engine/...`. In browser tests the runner serves the crate root, so the relative path works.
 - wasm-bindgen-test-runner wraps `Worker` in a blob, which breaks Stockfish's own `.wasm` lookup. Browser tests that spawn the engine first restore the native constructor: `js_sys::eval("globalThis.Worker = Worker.prototype.constructor")` (see `tests/engine_acceptance.rs`).
 - To update the engine, follow `engine/README.md` and rerun `wasm-pack test --headless --chrome --test engine_acceptance`.
+
+## Move tree and PGN
+
+- `src/move_tree.rs` (native): `MoveTree` is an arena of positions. The first child of a node is the main line, the others are variations. `play(from, uci)` rejects malformed UCI (`InvalidUci`) and illegal moves (`Illegal`, including `0000`) and leaves the tree unchanged; replaying an existing move returns its node. Each node keeps SAN with check suffix (`Nf3`, `O-O`, `gxh8=Q`) and standard UCI (`e1g1`). `fen(id)` uses `EnPassantMode::Legal`.
+- `src/pgn.rs` (native): `import` reads the first game's main line with pgn-reader. Comments, NAGs and PGN variations are skipped. Errors: `NoGame`, `IllegalMove { ply, san }`, `Syntax`, `CustomStart` (a `FEN` tag). pgn-reader silently skips tokens that are not SAN, so garbage between moves is not an error.
+- Fixtures in `tests/fixtures/` come from the Chess.com PubAPI with personal tags stripped (players, ratings, link, dates). The `CurrentPosition` tag is the oracle for the final FEN.
