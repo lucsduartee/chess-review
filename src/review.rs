@@ -1,0 +1,343 @@
+//! Review of an opened game: SVG board, eval bar, best-move arrows, ←/→ navigation
+//! and alternative moves played as variations.
+
+use std::collections::HashMap;
+
+use futures::channel::mpsc::{self, UnboundedReceiver, UnboundedSender};
+use leptos::prelude::*;
+use shakmaty::{Color, Position, Square};
+use wasm_bindgen::JsCast;
+
+use crate::analysis::Score;
+use crate::board;
+use crate::move_tree::{MoveTree, NodeId};
+
+/// The engine's verdict on one position.
+#[derive(Clone)]
+struct Eval {
+    score: Score,
+    /// First move of each engine line in UCI, best first.
+    arrows: Vec<String>,
+}
+
+/// A position the engine should evaluate.
+// Only the browser build runs the engine.
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+struct Request {
+    node: NodeId,
+    fen: String,
+    turn: Color,
+}
+
+#[component]
+pub fn GameReview(tree: MoveTree) -> impl IntoView {
+    // The game as opened: a move played at its end is a variation, not a longer main line.
+    let main = StoredValue::new(tree.mainline());
+    let tree = RwSignal::new(tree);
+    let current = RwSignal::new(tree.with_untracked(MoveTree::root));
+    let selected = RwSignal::new(None::<Square>);
+    let evals = RwSignal::new(HashMap::<NodeId, Eval>::new());
+    let engine_failed = RwSignal::new(false);
+
+    let (requests, inbox) = mpsc::unbounded::<Request>();
+    // Dropped with the component: the evaluator loop then ends and its worker terminates.
+    let requests = StoredValue::new(requests);
+    spawn_evaluator(inbox, evals, engine_failed);
+    Effect::new(move |_| {
+        let node = current.get();
+        if evals.with_untracked(|cached| cached.contains_key(&node)) {
+            return;
+        }
+        let request = tree.with_untracked(|tree| Request {
+            node,
+            fen: tree.fen(node),
+            turn: tree.position(node).turn(),
+        });
+        requests.with_value(|sender: &UnboundedSender<Request>| {
+            let _ = sender.unbounded_send(request);
+        });
+    });
+
+    let back = move || {
+        if let Some(parent) = tree.with_untracked(|tree| tree.parent(current.get_untracked())) {
+            selected.set(None);
+            current.set(parent);
+        }
+    };
+    let forward = move || {
+        let next =
+            tree.with_untracked(|tree| tree.children(current.get_untracked()).first().copied());
+        if let Some(next) = next {
+            selected.set(None);
+            current.set(next);
+        }
+    };
+    let keys = window_event_listener(leptos::ev::keydown, move |event| {
+        if belongs_elsewhere(&event) {
+            return;
+        }
+        match event.key().as_str() {
+            "ArrowLeft" => back(),
+            "ArrowRight" => forward(),
+            _ => return,
+        }
+        event.prevent_default();
+    });
+    on_cleanup(move || keys.remove());
+
+    let click_square = move |square: Square| {
+        let node = current.get_untracked();
+        let own_piece = tree.with_untracked(|tree| {
+            let position = tree.position(node);
+            position.board().color_at(square) == Some(position.turn())
+        });
+        match selected.get_untracked() {
+            Some(from) if from != square && !own_piece => {
+                selected.set(None);
+                let uci =
+                    tree.with_untracked(|tree| board::move_uci(tree.position(node), from, square));
+                // An illegal move leaves the tree and the position as they were.
+                if let Some(Ok(next)) = tree.try_update(|tree| tree.play(node, &uci)) {
+                    current.set(next);
+                }
+            }
+            Some(from) if from == square => selected.set(None),
+            _ if own_piece => selected.set(Some(square)),
+            _ => selected.set(None),
+        }
+    };
+
+    let shown = move || {
+        let node = current.get();
+        evals.with(|cached| cached.get(&node).cloned())
+    };
+    let fen = move || tree.with(|tree| tree.fen(current.get()));
+    let share = move || {
+        shown().map_or(50, |eval| {
+            (board::white_share(eval.score) * 100.0).round() as u32
+        })
+    };
+    let score_text = move || match shown() {
+        Some(eval) => eval.score.to_string(),
+        None if engine_failed.get() => "engine indisponível".to_string(),
+        None => "…".to_string(),
+    };
+    let position_text = move || {
+        let node = current.get();
+        tree.with(|tree| match tree.parent(node) {
+            None => "Posição inicial".to_string(),
+            Some(_) => board::line_text(tree, &[node]),
+        })
+    };
+    let variation_text = move || {
+        let node = current.get();
+        main.with_value(|main| {
+            tree.with(|tree| {
+                let mut line = Vec::new();
+                let mut at = Some(node);
+                while let Some(id) = at.filter(|id| *id != tree.root() && !main.contains(id)) {
+                    line.push(id);
+                    at = tree.parent(id);
+                }
+                line.reverse();
+                board::line_text(tree, &line)
+            })
+        })
+    };
+
+    let squares = Square::ALL
+        .into_iter()
+        .map(|square| {
+            let (x, y) = board::square_xy(square);
+            let light = (x + y) % 2 == 0;
+            view! {
+                <rect
+                    data-square=square.to_string()
+                    x=x
+                    y=y
+                    width="1"
+                    height="1"
+                    class=move || {
+                        match (selected.get() == Some(square), light) {
+                            (true, _) => "square selected",
+                            (false, true) => "square light",
+                            (false, false) => "square dark",
+                        }
+                    }
+                    on:click=move |_| click_square(square)
+                />
+            }
+        })
+        .collect_view();
+    let pieces = move || {
+        tree.with(|tree| {
+            tree.position(current.get())
+                .board()
+                .iter()
+                .map(|(square, piece)| {
+                    let (x, y) = board::square_xy(square);
+                    view! {
+                        <text class="piece" x=f32::from(x) + 0.5 y=f32::from(y) + 0.78>
+                            {board::piece_glyph(piece).to_string()}
+                        </text>
+                    }
+                })
+                .collect_view()
+        })
+    };
+    let arrows = move || {
+        shown()
+            .map(|eval| eval.arrows)
+            .unwrap_or_default()
+            .into_iter()
+            .enumerate()
+            .filter_map(|(rank, uci)| {
+                let from: Square = uci.get(0..2)?.parse().ok()?;
+                let to: Square = uci.get(2..4)?.parse().ok()?;
+                let ((x1, y1), (x2, y2)) = (board::square_xy(from), board::square_xy(to));
+                let class = if rank == 0 { "arrow best" } else { "arrow" };
+                Some(view! {
+                    <line
+                        class=class
+                        data-uci=uci
+                        x1=f32::from(x1) + 0.5
+                        y1=f32::from(y1) + 0.5
+                        x2=f32::from(x2) + 0.5
+                        y2=f32::from(y2) + 0.5
+                        marker-end="url(#arrowhead)"
+                    />
+                })
+            })
+            .collect_view()
+    };
+
+    view! {
+        <div class="review">
+            <div class="eval" data-fen=move || shown().map(|_| fen()).unwrap_or_default()>
+                <div
+                    class="eval-bar"
+                    role="meter"
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                    aria-valuenow=share
+                >
+                    <div class="eval-white" style:height=move || format!("{}%", share())></div>
+                </div>
+                <span class="eval-score">{score_text}</span>
+            </div>
+            <div class="board-column">
+                <svg class="board" viewBox="0 0 8 8" data-fen=fen>
+                    <defs>
+                        <marker
+                            id="arrowhead"
+                            viewBox="0 0 4 4"
+                            refX="2"
+                            refY="2"
+                            markerWidth="2"
+                            markerHeight="2"
+                            orient="auto"
+                        >
+                            <path d="M0,0 L4,2 L0,4 z" />
+                        </marker>
+                    </defs>
+                    {squares}
+                    {pieces}
+                    {arrows}
+                </svg>
+                <div class="nav">
+                    <button class="prev" on:click=move |_| back()>"‹"</button>
+                    <span class="position">{position_text}</span>
+                    <button class="next" on:click=move |_| forward()>"›"</button>
+                </div>
+                <p class="variation">{variation_text}</p>
+            </div>
+        </div>
+    }
+}
+
+/// True when the key belongs elsewhere: a text field keeps its own arrow keys, and
+/// modified arrows are browser shortcuts (⌘← is Back in Chrome on macOS).
+fn belongs_elsewhere(event: &web_sys::KeyboardEvent) -> bool {
+    if event.alt_key() || event.ctrl_key() || event.meta_key() || event.shift_key() {
+        return true;
+    }
+    event
+        .target()
+        .and_then(|target| target.dyn_into::<web_sys::Element>().ok())
+        .and_then(|element| {
+            element
+                .closest("input, textarea, select, [contenteditable]")
+                .ok()
+        })
+        .flatten()
+        .is_some()
+}
+
+#[cfg(target_arch = "wasm32")]
+fn spawn_evaluator(
+    mut inbox: UnboundedReceiver<Request>,
+    evals: RwSignal<HashMap<NodeId, Eval>>,
+    engine_failed: RwSignal<bool>,
+) {
+    use futures::StreamExt;
+    /// Depth of the position on screen: tens of milliseconds per position.
+    const DEPTH: u32 = 12;
+    /// Engine lines shown as arrows.
+    const LINES: u32 = 3;
+    const ENGINE_URL: &str = "engine/stockfish-19-lite-single.js";
+    const ENGINE_TIMEOUT_MS: u32 = 30_000;
+
+    leptos::task::spawn_local(async move {
+        let mut engine = None;
+        while let Some(mut request) = inbox.next().await {
+            // Only the newest position matters: skip the ones navigated past.
+            while let Ok(newer) = inbox.try_recv() {
+                request = newer;
+            }
+            if engine.is_none() {
+                // A relative URL resolves against the document base (`/chess-review/` on Pages).
+                engine = crate::engine::Engine::spawn(ENGINE_URL, ENGINE_TIMEOUT_MS)
+                    .await
+                    .ok();
+            }
+            let Some(running) = engine.as_mut() else {
+                let _ = engine_failed.try_set(true);
+                continue;
+            };
+            let Ok(analysis) = running.analyse(&request.fen, DEPTH, LINES).await else {
+                // A failed engine is dropped, which terminates its worker; the next request respawns it.
+                engine = None;
+                let _ = engine_failed.try_set(true);
+                continue;
+            };
+            let Some(best) = analysis.lines.first() else {
+                continue;
+            };
+            let eval = Eval {
+                score: Score::from_engine(best.score.clone(), request.turn),
+                arrows: analysis
+                    .lines
+                    .iter()
+                    .filter_map(|line| line.pv.first().cloned())
+                    .collect(),
+            };
+            let _ = engine_failed.try_set(false);
+            // The component is gone: stop, dropping the engine.
+            if evals
+                .try_update(|cached| cached.insert(request.node, eval))
+                .is_none()
+            {
+                return;
+            }
+        }
+    });
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn spawn_evaluator(
+    _inbox: UnboundedReceiver<Request>,
+    _evals: RwSignal<HashMap<NodeId, Eval>>,
+    _engine_failed: RwSignal<bool>,
+) {
+    // The engine runs in a browser Web Worker only.
+}

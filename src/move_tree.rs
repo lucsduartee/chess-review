@@ -6,7 +6,7 @@ use shakmaty::san::{San, SanPlus};
 use shakmaty::uci::UciMove;
 use shakmaty::{CastlingMode, Chess, EnPassantMode, Move};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct NodeId(usize);
 
 #[derive(Debug, PartialEq, Eq)]
@@ -17,6 +17,7 @@ pub enum MoveError {
     InvalidUci,
 }
 
+#[derive(Clone)]
 struct Node {
     position: Chess,
     /// The move that led here; `None` at the root.
@@ -27,6 +28,7 @@ struct Node {
     children: Vec<NodeId>,
 }
 
+#[derive(Clone)]
 pub struct MoveTree {
     nodes: Vec<Node>,
 }

@@ -68,14 +68,7 @@ pub async fn search(api_base: &str, input: &str) -> Result<Vec<GameSummary>, Sea
 
 /// The main line in SAN, numbered by move pair: `1. e4 c5 2. Nf3`.
 pub fn move_text(tree: &MoveTree) -> String {
-    let mut text = Vec::new();
-    for (ply, node) in tree.mainline().into_iter().enumerate() {
-        if ply % 2 == 0 {
-            text.push(format!("{}.", ply / 2 + 1));
-        }
-        text.push(tree.san(node).unwrap_or_default().to_string());
-    }
-    text.join(" ")
+    crate::board::line_text(tree, &tree.mainline())
 }
 
 /// Like [`move_text`], each move followed by its glyph and the score after it.
@@ -233,6 +226,7 @@ pub fn GamePicker(#[prop(into)] api_base: String) -> impl IntoView {
                     view! {
                         <div class="opened-game">
                             <h2>{title}</h2>
+                            <crate::review::GameReview tree=(*tree).clone() />
                             <button
                                 class="analyse"
                                 disabled=running
