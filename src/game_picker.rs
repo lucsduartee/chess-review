@@ -224,7 +224,8 @@ pub fn GamePicker(#[prop(into)] api_base: String) -> impl IntoView {
             match search(&api_base.get_value(), &input).await {
                 Ok(found) => {
                     status.set(None);
-                    searched.set(input);
+                    // The same normalized name the search used.
+                    searched.set(chesscom::username(&input).unwrap_or_default());
                     games.set(found);
                 }
                 Err(err) => status.set(Some(err.to_string())),

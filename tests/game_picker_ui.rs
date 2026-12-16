@@ -134,3 +134,13 @@ async fn arrow_keys_with_a_modifier_stay_with_the_browser() {
     assert_eq!(board_fen().as_deref(), Some(START));
     assert!(!event.default_prevented());
 }
+
+#[wasm_bindgen_test]
+async fn rows_keep_the_users_side_when_the_name_has_spaces() {
+    let picker = mount_picker();
+    search(&picker, " ScholarsMate ");
+    wait_for_text(&picker, "ul.games", "1-0").await;
+
+    let row = find(&picker, "ul.games button.game");
+    assert_eq!(row.get_attribute("data-outcome").as_deref(), Some("win"));
+}
