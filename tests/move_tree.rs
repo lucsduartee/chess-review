@@ -32,3 +32,15 @@ fn malformed_uci_is_an_error() {
 
     assert_eq!(tree.play(tree.root(), "zz"), Err(MoveError::InvalidUci));
 }
+
+#[test]
+fn a_move_is_a_child_of_the_node_it_was_played_from() {
+    let mut tree = MoveTree::new();
+    let root = tree.root();
+
+    let node = tree.play(root, "e2e4").unwrap();
+
+    assert_eq!(tree.children(root), &[node]);
+    assert_eq!(tree.parent(node), Some(root));
+    assert_eq!(tree.parent(root), None);
+}

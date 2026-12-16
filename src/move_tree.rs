@@ -18,6 +18,8 @@ pub enum MoveError {
 
 struct Node {
     position: Chess,
+    parent: Option<NodeId>,
+    children: Vec<NodeId>,
 }
 
 pub struct MoveTree {
@@ -35,6 +37,8 @@ impl MoveTree {
         Self {
             nodes: vec![Node {
                 position: Chess::default(),
+                parent: None,
+                children: Vec::new(),
             }],
         }
     }
@@ -52,8 +56,22 @@ impl MoveTree {
             .map_err(|_| MoveError::Illegal)?;
         let mut next = position.clone();
         next.play_unchecked(mv);
-        self.nodes.push(Node { position: next });
-        Ok(NodeId(self.nodes.len() - 1))
+        let id = NodeId(self.nodes.len());
+        self.nodes.push(Node {
+            position: next,
+            parent: Some(from),
+            children: Vec::new(),
+        });
+        self.nodes[from.0].children.push(id);
+        Ok(id)
+    }
+
+    pub fn children(&self, id: NodeId) -> &[NodeId] {
+        &self.nodes[id.0].children
+    }
+
+    pub fn parent(&self, id: NodeId) -> Option<NodeId> {
+        self.nodes[id.0].parent
     }
 
     pub fn fen(&self, id: NodeId) -> String {
