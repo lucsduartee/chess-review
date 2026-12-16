@@ -83,13 +83,14 @@
       }
       /* o número corre sobre a divisa entre as brancas e as pretas */
       .eval-score {
-        position: absolute; left: 50%; bottom: clamp(0.7rem, var(--share, 50%), calc(100% - 0.7rem));
-        transform: translate(-50%, 50%); padding: 0.3rem 0.25rem; border-radius: 3px;
+        /* preso à esquerda: um texto longo ("engine indisponível") cresce sobre o tabuleiro, nunca para fora da tela */
+        position: absolute; left: 0; min-width: 100%; text-align: center;
+        bottom: clamp(0.7rem, var(--share, 50%), calc(100% - 0.7rem));
+        transform: translateY(50%); padding: 0.3rem 0.25rem; border-radius: 3px;
         background: var(--amber); color: var(--slate); box-shadow: 0 0 0 2px var(--slate);
         font: 700 0.68rem/1 var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap;
         transition: bottom 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
       }
-      .eval-score:empty { display: none; }
       .board-column { width: var(--board); }
       svg.board { width: var(--board); height: var(--board); display: block; border-radius: 4px; box-shadow: 0 1rem 2.5rem rgba(0, 0, 0, 0.35); }
       .square { cursor: pointer; }
