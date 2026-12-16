@@ -29,3 +29,22 @@ fn the_eval_bar_gives_white_its_winning_share() {
     assert_eq!(board::white_share(Score::Mate(-2)), 0.0);
     assert_eq!(board::white_share(Score::Mate(0)), 0.0);
 }
+
+#[test]
+fn two_clicks_make_a_uci_move_promoting_to_a_queen() {
+    use shakmaty::fen::Fen;
+    use shakmaty::{CastlingMode, Chess};
+    let position = |fen: &str| -> Chess {
+        fen.parse::<Fen>()
+            .unwrap()
+            .into_position(CastlingMode::Standard)
+            .unwrap()
+    };
+    let start = Chess::default();
+    assert_eq!(board::move_uci(&start, Square::E2, Square::E4), "e2e4");
+    let pawns = position("k7/4P3/8/8/8/8/3p4/7K w - - 0 1");
+    assert_eq!(board::move_uci(&pawns, Square::E7, Square::E8), "e7e8q");
+    assert_eq!(board::move_uci(&pawns, Square::D2, Square::D1), "d2d1q");
+    // Not a promotion: a pawn that does not reach the last rank.
+    assert_eq!(board::move_uci(&pawns, Square::D2, Square::D3), "d2d3");
+}

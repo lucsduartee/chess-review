@@ -1,7 +1,7 @@
 //! Geometry and labels for drawing a position, independent of the UI.
 
 use crate::analysis::{Score, winning_chances};
-use shakmaty::{Color, Piece, Role, Square};
+use shakmaty::{Chess, Color, Piece, Position, Rank, Role, Square};
 
 /// Column and row of `square` on an 8×8 grid seen from White: a8 is (0, 0), h1 is (7, 7).
 pub fn square_xy(square: Square) -> (u8, u8) {
@@ -34,4 +34,11 @@ pub fn white_share(score: Score) -> f64 {
         // Black mates, or White is mated (`Mate(0)`).
         Score::Mate(_) => 0.0,
     }
+}
+
+/// The UCI move of clicking `from` then `to`; a pawn reaching the last rank becomes a queen.
+pub fn move_uci(position: &Chess, from: Square, to: Square) -> String {
+    let pawn = position.board().role_at(from) == Some(Role::Pawn);
+    let promotes = pawn && matches!(to.rank(), Rank::First | Rank::Eighth);
+    format!("{from}{to}{}", if promotes { "q" } else { "" })
 }
