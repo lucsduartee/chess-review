@@ -48,3 +48,10 @@ CI (`.github/workflows/ci.yml`) runs on every PR: fmt, both clippy runs, `cargo 
 - `analyse_game` (wasm32) evaluates the root and the main line with one engine line each and returns one `MoveReview` per position (root first, no judgment).
 - The opened game's "Analisar" button spawns the engine with the relative URL `engine/stockfish-19-lite-single.js` (it resolves against the document base) at depth 12; a generation counter drops results for a game that is no longer open.
 - Browser tests that mount components share one page: mount each into its own container (`leptos::mount::mount_to`) and query inside it. Never clear `body`: the test runner reports through it.
+
+## Review
+
+- `src/board.rs` (native): drawing helpers. `square_xy` (white at the bottom, a8 = (0, 0)), `piece_glyph` (Unicode), `white_share(Score)` for the eval bar, `move_uci(position, from, to)` (two clicks to UCI, auto-queen), `line_text(tree, nodes)` (SAN numbered from any ply; `move_text` uses it).
+- `src/review.rs`: `GameReview { tree }` is mounted inside the opened game with its own clone of the tree. Variations are played into that clone; the main line is the one captured at mount, so the picker's `.moves` and "Analisar" never see variations. ← and → are a window keydown listener (ignored inside editable fields) plus the ‹ › buttons; ← goes to the parent, → to the first child.
+- One evaluator loop per review, fed by an unbounded channel: it skips to the newest request, spawns the engine on first use (depth 12, 3 lines) and caches `Eval { score, arrows }` per `NodeId`. Dropping the component drops the sender, which ends the loop and terminates the worker; async writes use `try_set`/`try_update`.
+- Test hooks: `svg.board[data-fen]`, `rect[data-square]`, `.arrow[data-uci]` (`.best` first), `.eval[data-fen]` (FEN the shown eval belongs to, empty while pending), `.eval-bar[aria-valuenow]` (0–100), `.eval-score`, `.position`, `.variation`. Browser tests dispatch `keydown` on `window` and bubbling `click` events on squares (Leptos delegates `click`).
