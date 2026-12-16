@@ -113,3 +113,23 @@ fn a_node_exposes_its_position_for_legal_moves() {
 
     assert_eq!(tree.position(tree.root()).legal_moves().len(), 20);
 }
+
+#[test]
+fn a_cloned_tree_grows_without_touching_the_original() {
+    let original = chess_review::pgn::import("1. e4 e5").unwrap();
+    let mut copy = original.clone();
+    let after_e4 = copy.mainline()[0];
+
+    copy.play(after_e4, "c7c5").unwrap();
+
+    assert_eq!(copy.children(after_e4).len(), 2);
+    assert_eq!(original.children(after_e4).len(), 1);
+}
+
+#[test]
+fn nodes_can_key_a_hash_map() {
+    let tree = chess_review::pgn::import("1. e4").unwrap();
+    let mut evals = std::collections::HashMap::new();
+    evals.insert(tree.root(), "start");
+    assert_eq!(evals.get(&tree.root()), Some(&"start"));
+}
