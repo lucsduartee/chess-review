@@ -172,7 +172,7 @@ pub fn classify(facts: &MoveFacts) -> MoveClass {
         let (best, second) = (points(facts.best), points(second));
         best - second >= GREAT_GAP && outcome(best) > outcome(second)
     });
-    if class == MoveClass::Best && only_good_move {
+    if facts.played_best && only_good_move {
         MoveClass::Great
     } else {
         class

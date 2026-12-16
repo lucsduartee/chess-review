@@ -218,3 +218,17 @@ fn the_engines_own_move_is_never_a_miss() {
     };
     assert_eq!(analysis::classify(&own_move), analysis::MoveClass::Best);
 }
+
+#[test]
+fn only_the_engines_own_move_can_be_great() {
+    // -4 loses .0037 (Python): Best by the cut, but not the move the engine chose.
+    let close_second = analysis::MoveFacts {
+        mover: White,
+        best: Score::Cp(0),
+        second: Some(Score::Cp(-231)),
+        played: Score::Cp(-4),
+        played_best: false,
+        after_opponent_error: false,
+    };
+    assert_eq!(analysis::classify(&close_second), analysis::MoveClass::Best);
+}
