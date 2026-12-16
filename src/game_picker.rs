@@ -3,9 +3,10 @@
 use leptos::prelude::*;
 
 use crate::analysis::{MoveClass, MoveReview};
-use crate::chesscom::{self, ChessComError, GameSummary};
+use crate::chesscom::{self, ChessComError, GameSummary, Outcome};
 use crate::http::{self, HttpError};
 use crate::move_tree::MoveTree;
+use shakmaty::Color;
 use std::sync::Arc;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -135,21 +136,33 @@ enum Review {
     Failed,
 }
 
-fn row_label(game: &GameSummary) -> String {
+/// The searched `user`'s result in `game` as a `data-outcome` value; `None` when they did not play it.
+fn outcome_mark(game: &GameSummary, user: &str) -> Option<&'static str> {
+    game.side_of(user).map(|side| match game.outcome(side) {
+        Outcome::Win => "win",
+        Outcome::Loss => "loss",
+        Outcome::Draw => "draw",
+    })
+}
+
+/// The fields of one game row, seen from the searched `user`; a game without them shows both players.
+fn row_fields(game: &GameSummary, user: &str) -> impl IntoView + use<> {
     let date = js_sys::Date::new(&wasm_bindgen::JsValue::from_f64(
         game.end_time as f64 * 1000.0,
     ))
     .to_locale_date_string("pt-BR", &wasm_bindgen::JsValue::UNDEFINED);
-    format!(
-        "{} ({}) vs {} ({}) · {} · {} · {}",
-        game.white.username,
-        game.white.rating,
-        game.black.username,
-        game.black.rating,
-        game.result(),
-        game.time_class,
-        String::from(date)
-    )
+    let player = |p: &chesscom::Player| format!("{} ({})", p.username, p.rating);
+    let opponent = match game.side_of(user) {
+        Some(Color::White) => format!("vs {}", player(&game.black)),
+        Some(Color::Black) => format!("vs {}", player(&game.white)),
+        None => format!("{} vs {}", player(&game.white), player(&game.black)),
+    };
+    view! {
+        <span class="opponent">{opponent}</span>
+        <span class="result">{game.result()}</span>
+        <span class="time-class">{game.time_class.clone()}</span>
+        <span class="date">{String::from(date)}</span>
+    }
 }
 
 fn open(game: &GameSummary) -> Opened {
@@ -174,6 +187,8 @@ pub fn GamePicker(#[prop(into)] api_base: String) -> impl IntoView {
     let searching = RwSignal::new(false);
     let status = RwSignal::new(None::<String>);
     let games = RwSignal::new(Vec::<GameSummary>::new());
+    // The name the listed games were searched with, to show them from that player's side.
+    let searched = RwSignal::new(String::new());
     let opened = RwSignal::new(None::<Opened>);
     let review = RwSignal::new(None::<Review>);
     // Bumped whenever the opened game changes, so a running analysis of another game is ignored.
@@ -209,6 +224,8 @@ pub fn GamePicker(#[prop(into)] api_base: String) -> impl IntoView {
             match search(&api_base.get_value(), &input).await {
                 Ok(found) => {
                     status.set(None);
+                    // The same normalized name the search used.
+                    searched.set(chesscom::username(&input).unwrap_or_default());
                     games.set(found);
                 }
                 Err(err) => status.set(Some(err.to_string())),
@@ -237,11 +254,16 @@ pub fn GamePicker(#[prop(into)] api_base: String) -> impl IntoView {
                         .get()
                         .into_iter()
                         .map(|game| {
-                            let label = row_label(&game);
+                            let user = searched.get_untracked();
+                            let fields = row_fields(&game, &user);
                             view! {
                                 <li>
-                                    <button class="game" on:click=move |_| show(Some(open(&game)))>
-                                        {label}
+                                    <button
+                                        class="game"
+                                        data-outcome=outcome_mark(&game, &user)
+                                        on:click=move |_| show(Some(open(&game)))
+                                    >
+                                        {fields}
                                     </button>
                                 </li>
                             }

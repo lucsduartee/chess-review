@@ -35,7 +35,7 @@ CI (`.github/workflows/ci.yml`) runs on every PR: fmt, both clippy runs, `cargo 
 
 ## Chess.com
 
-- `src/chesscom.rs` (native): `username` (3–25 of `[a-z0-9_-]`, it goes into a URL path), `archives_path`, `month_path`, `months` (newest first, archive URLs must end in `/YYYY/MM`), `games` (standard chess only, newest first), `GameSummary::result`, `open` (PGN into a `MoveTree`).
+- `src/chesscom.rs` (native): `username` (3–25 of `[a-z0-9_-]`, it goes into a URL path), `archives_path`, `month_path`, `months` (newest first, archive URLs must end in `/YYYY/MM`), `games` (standard chess only, newest first), `GameSummary::result`, `side_of(user)` (case-insensitive), `outcome(side)`, `open` (PGN into a `MoveTree`).
 - `src/http.rs`: `get_text` with `window.fetch`; 404/410 → `NotFound`, other non-2xx → `Status`, no response → `Network`.
 - `src/game_picker.rs`: `search(api_base, input)` walks the months newest first to the first with standard games; `GamePicker { api_base }` is the UI. `App` points it at `https://api.chess.com` (CORS `*`, no auth).
 - The web crates (web-sys, js-sys, wasm-bindgen-futures) are regular dependencies: they compile on the host, so UI code needs no `cfg`. Only `src/engine.rs` is wasm32-only.
@@ -53,7 +53,13 @@ CI (`.github/workflows/ci.yml`) runs on every PR: fmt, both clippy runs, `cargo 
 
 ## Review
 
-- `src/board.rs` (native): drawing helpers. `square_xy` (white at the bottom, a8 = (0, 0)), `piece_glyph` (Unicode), `white_share(Score)` for the eval bar, `move_uci(position, from, to)` (two clicks to UCI, auto-queen), `line_text(tree, nodes)` (SAN numbered from any ply; `move_text` uses it).
+- `src/board.rs` (native): drawing helpers. `square_xy` (white at the bottom, a8 = (0, 0)), `piece_glyph` (filled Unicode for both colors; the view appends U+FE0E and marks `text.piece.white|black`), `white_share(Score)` for the eval bar, `move_uci(position, from, to)` (two clicks to UCI, auto-queen), `line_text(tree, nodes)` (SAN numbered from any ply; `move_text` uses it).
 - `src/review.rs`: `GameReview { tree }` is mounted inside the opened game with its own clone of the tree. Variations are played into that clone; the main line is the one captured at mount, so the picker's `.moves` and "Analisar" never see variations. ← and → are a window keydown listener (ignored inside editable fields) plus the ‹ › buttons; ← goes to the parent, → to the first child.
 - One evaluator loop per review, fed by an unbounded channel: it skips to the newest request, spawns the engine on first use (depth 12, 3 lines) and caches `Eval { score, arrows }` per `NodeId`. Dropping the component drops the sender, which ends the loop and terminates the worker; async writes use `try_set`/`try_update`.
-- Test hooks: `svg.board[data-fen]`, `rect[data-square]`, `.arrow[data-uci]` (`.best` first), `.eval[data-fen]` (FEN the shown eval belongs to, empty while pending), `.eval-bar[aria-valuenow]` (0–100), `.eval-score`, `.position`, `.variation`. Browser tests dispatch `keydown` on `window` and bubbling `click` events on squares (Leptos delegates `click`).
+- Test hooks: `svg.board[data-fen]`, `rect[data-square]`, `.arrow[data-uci]` (`.best` first), `.eval[data-fen]` (FEN the shown eval belongs to, empty while pending), `.eval-bar[aria-valuenow]` (0–100) carrying `--share`, `.eval-score` (inside the bar, on the divide), `.position`, `.variation`. Browser tests dispatch `keydown` on `window` and bubbling `click` events on squares (Leptos delegates `click`).
+
+## UI
+
+- All CSS lives in `index.html`; system fonts only (serif headings, sans UI, mono numbers with tabular figures), no font download. Palette: slate `#1F2A33`, panel `#283641`, squares `#D6DDD3`/`#6E8A82`, amber `#E3A72F` for selection, arrows, focus and the eval score.
+- `--board` sizes the board and the eval bar together: one column below 900px (fits 390px), list | board above.
+- Game rows (`button.game[data-outcome=win|loss|draw]`) show `.opponent`, `.result`, `.time-class`, `.date` from the searched user's side. The board draws `text.coord` (files on rank 1, ranks on file a) before the pieces.

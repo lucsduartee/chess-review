@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pt-BR">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -9,23 +9,139 @@
     <link data-trunk rel="rust" data-bin="chess-review" />
     <link data-trunk rel="copy-dir" href="engine" />
     <style>
-      body { font-family: system-ui, sans-serif; margin: 1rem; }
-      .review { display: flex; gap: 0.5rem; align-items: flex-start; margin: 0.5rem 0; }
-      .eval { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; width: 3.5rem; }
-      .eval-bar { width: 1.25rem; height: min(88vw, 30rem); background: #333; display: flex; flex-direction: column-reverse; border: 1px solid #333; }
-      .eval-white { background: #f4f4f4; transition: height 0.2s; }
-      .eval-score { font: 0.85rem monospace; }
-      svg.board { width: min(88vw, 30rem); height: min(88vw, 30rem); display: block; }
+      :root {
+        --slate: #1F2A33; --panel: #283641; --line: #3A4B58;
+        --light: #D6DDD3; --dark: #6E8A82; --amber: #E3A72F;
+        --text: #E8ECE6; --muted: #9FB0AA;
+        --win: #7FB77E; --loss: #E0605A; --draw: #9FB0AA;
+        /* serifa de livro de xadrez nos títulos, sem serifa na interface, mono nos números */
+        --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+        --sans: "Avenir Next", "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
+        --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        --bar: 2.5rem; --gap: 0.75rem;
+        --board: min(calc(100vw - 2rem - var(--bar) - var(--gap)), 34rem);
+        color-scheme: dark;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0; padding: 1rem; min-height: 100vh;
+        background: radial-gradient(60rem 30rem at 90% -10%, rgba(227, 167, 47, 0.07), transparent 60%), var(--slate);
+        color: var(--text); font: 16px/1.5 var(--sans);
+      }
+      .masthead { max-width: 72rem; margin: 0 0 1.25rem; padding-bottom: 1rem; border-bottom: 1px solid var(--line); }
+      .masthead h1 { margin: 0; font: 600 2rem/1.1 var(--serif); }
+      .masthead h1::after { content: "."; color: var(--amber); }
+      .masthead p { margin: 0.3rem 0 0; color: var(--muted); }
+
+      .game-picker { display: grid; gap: 1rem 2.5rem; max-width: 72rem; }
+      form { display: flex; gap: 0.5rem; }
+      input.username {
+        flex: 1; min-width: 0; padding: 0.55rem 0.75rem; font: inherit; color: var(--text);
+        background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+      }
+      input.username::placeholder { color: var(--muted); }
+      button {
+        font: inherit; color: var(--text); background: var(--panel); cursor: pointer;
+        border: 1px solid var(--line); border-radius: 6px; padding: 0.5rem 0.9rem;
+        transition: border-color 0.15s, filter 0.15s;
+      }
+      button:hover:not(:disabled) { border-color: var(--amber); }
+      button:disabled { opacity: 0.5; cursor: progress; }
+      button.search, button.analyse { background: var(--amber); border-color: var(--amber); color: var(--slate); font-weight: 600; }
+      button.search:hover:not(:disabled), button.analyse:hover:not(:disabled) { filter: brightness(1.08); }
+      :focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+      .status { margin: 0; color: var(--muted); }
+      .status:empty { display: none; }
+
+      .games { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+      button.game {
+        width: 100%; text-align: left; padding: 0.5rem 0.75rem; border-color: transparent; border-radius: 4px;
+        display: grid; grid-template-columns: 0.3rem 1fr auto; column-gap: 0.75rem;
+        grid-template-areas: "mark opponent result" "mark kind date";
+      }
+      button.game::before { content: ""; grid-area: mark; border-radius: 2px; background: var(--line); }
+      button.game[data-outcome="win"]::before { background: var(--win); }
+      button.game[data-outcome="loss"]::before { background: var(--loss); }
+      button.game[data-outcome="draw"]::before { background: var(--draw); }
+      .game .opponent { grid-area: opponent; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .game .result { grid-area: result; text-align: right; font: 600 0.95rem var(--mono); font-variant-numeric: tabular-nums; }
+      .game .time-class, .game .date { color: var(--muted); font-size: 0.8rem; }
+      .game .time-class { grid-area: kind; text-transform: capitalize; }
+      .game .date { grid-area: date; text-align: right; font-variant-numeric: tabular-nums; }
+
+      .opened-game h2 { margin: 0 0 0.75rem; font: 600 1.35rem/1.25 var(--serif); }
+      .opened-game.error { color: var(--loss); }
+      .review { display: flex; gap: var(--gap); align-items: flex-start; }
+      .eval { flex: none; }
+      .eval-bar {
+        position: relative; width: var(--bar); height: var(--board);
+        background: #11181E; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--line);
+      }
+      .eval-white {
+        position: absolute; left: 0; right: 0; bottom: 0; height: var(--share, 50%);
+        background: var(--text); border-radius: 0 0 4px 4px; transition: height 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+      }
+      /* o número corre sobre a divisa entre as brancas e as pretas */
+      .eval-score {
+        /* preso à esquerda: um texto longo ("engine indisponível") cresce sobre o tabuleiro, nunca para fora da tela */
+        position: absolute; left: 0; min-width: 100%; text-align: center;
+        bottom: clamp(0.7rem, var(--share, 50%), calc(100% - 0.7rem));
+        transform: translateY(50%); padding: 0.3rem 0.25rem; border-radius: 3px;
+        background: var(--amber); color: var(--slate); box-shadow: 0 0 0 2px var(--slate);
+        font: 700 0.68rem/1 var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap;
+        transition: bottom 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+      }
+      .board-column { width: var(--board); }
+      svg.board { width: var(--board); height: var(--board); display: block; border-radius: 4px; box-shadow: 0 1rem 2.5rem rgba(0, 0, 0, 0.35); }
       .square { cursor: pointer; }
-      .square.light { fill: #eed9b6; }
-      .square.dark { fill: #b58863; }
-      .square.selected { fill: #d6c75a; }
-      .piece { font-size: 0.8px; text-anchor: middle; pointer-events: none; user-select: none; }
-      .arrow { stroke: #2b7a3d; stroke-width: 0.1; opacity: 0.55; pointer-events: none; }
-      .arrow.best { stroke-width: 0.18; opacity: 0.85; }
-      #arrowhead path { fill: #2b7a3d; }
-      .nav { display: flex; gap: 0.5rem; align-items: center; margin-top: 0.25rem; }
-      .variation:not(:empty)::before { content: "Variante: "; }
+      .square.light { fill: var(--light); }
+      .square.dark { fill: var(--dark); }
+      .square.selected { fill: var(--amber); }
+      .coord { font: 600 0.19px var(--sans); pointer-events: none; user-select: none; }
+      .coord.on-light { fill: var(--dark); }
+      .coord.on-dark { fill: var(--light); }
+      .piece {
+        font-size: 0.82px; text-anchor: middle; pointer-events: none; user-select: none;
+        font-family: "Apple Symbols", "Segoe UI Symbol", "DejaVu Sans", serif; paint-order: stroke;
+      }
+      .piece.white { fill: #F8F9F5; stroke: #1A2128; stroke-width: 0.04px; }
+      .piece.black { fill: #182027; stroke: rgba(232, 236, 230, 0.35); stroke-width: 0.02px; }
+      .arrow { stroke: var(--amber); stroke-width: 0.1; stroke-linecap: round; opacity: 0.55; pointer-events: none; }
+      .arrow.best { stroke-width: 0.17; opacity: 0.9; }
+      #arrowhead path { fill: var(--amber); }
+      .nav { display: flex; gap: 0.5rem; align-items: center; margin-top: 0.6rem; }
+      .nav button { width: 2.75rem; padding: 0.35rem 0; font-size: 1.15rem; line-height: 1; }
+      .position { flex: 1; text-align: center; font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--muted); }
+      .variation { margin: 0.4rem 0 0; color: var(--muted); font-size: 0.9rem; }
+      .variation:not(:empty)::before { content: "Variante: "; color: var(--amber); }
+      button.analyse { margin-top: 1rem; }
+      .analysis-status { margin: 0.5rem 0; color: var(--muted); }
+      .analysis-status:empty { display: none; }
+      .moves {
+        margin: 0.75rem 0 0; padding: 0.9rem 1rem; max-width: calc(var(--board) + var(--bar) + var(--gap));
+        background: var(--panel); border-radius: 6px; line-height: 1.9; font-variant-numeric: tabular-nums;
+      }
+      .move { font-weight: 600; }
+      .move.great { color: #6DB8DE; }
+      .move.best { color: var(--win); }
+      .move.excellent { color: #A3CB95; }
+      .move.good { color: #C2D1BC; }
+      .move.inaccuracy { color: #E8CB6A; }
+      .move.mistake { color: #E89A52; }
+      .move.blunder { color: var(--loss); }
+      .move.miss { color: #DE86B0; }
+
+      @media (min-width: 900px) {
+        :root { --board: min(calc(100vw - 5rem - 20rem - 2.5rem - var(--bar) - var(--gap)), 34rem, calc(100vh - 13rem)); }
+        body { padding: 2rem; }
+        .game-picker { grid-template-columns: 20rem 1fr; grid-template-rows: auto auto 1fr; align-items: start; }
+        .game-picker > form, .game-picker > .status, .game-picker > .games { grid-column: 1; }
+        .game-picker > .opened-game { grid-column: 2; grid-row: 1 / span 3; }
+        .games { max-height: calc(100vh - 13rem); overflow-y: auto; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before { transition: none !important; animation: none !important; }
+      }
     </style>
   </head>
   <body></body>

@@ -15,7 +15,10 @@ pub mod uci;
 #[component]
 pub fn App() -> impl IntoView {
     view! {
-        <h1>"chess-review"</h1>
+        <header class="masthead">
+            <h1>"chess-review"</h1>
+            <p>"Revisão de partidas do Chess.com, lance a lance, com o Stockfish no navegador."</p>
+        </header>
         <game_picker::GamePicker api_base="https://api.chess.com" />
     }
 }
