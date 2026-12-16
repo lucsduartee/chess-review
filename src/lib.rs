@@ -2,6 +2,8 @@ use leptos::prelude::*;
 
 #[cfg(target_arch = "wasm32")]
 pub mod engine;
+pub mod move_tree;
+pub mod pgn;
 pub mod uci;
 
 #[component]
