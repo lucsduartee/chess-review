@@ -71,3 +71,14 @@ fn treats_an_info_string_as_other() {
         UciEvent::Other
     );
 }
+
+#[test]
+fn parses_a_bestmove_with_ponder() {
+    assert_eq!(
+        parse_line("bestmove e2e4 ponder e7e5"),
+        UciEvent::BestMove {
+            mv: Some("e2e4".to_string()),
+            ponder: Some("e7e5".to_string()),
+        }
+    );
+}

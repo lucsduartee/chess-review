@@ -24,6 +24,10 @@ pub struct Info {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum UciEvent {
     Info(Info),
+    BestMove {
+        mv: Option<String>,
+        ponder: Option<String>,
+    },
     Other,
 }
 
@@ -33,6 +37,14 @@ pub fn parse_line(line: &str) -> UciEvent {
         // "info string" carries free text, not search data
         Some("info") if tokens.clone().next() != Some("string") => {
             UciEvent::Info(parse_info(tokens))
+        }
+        Some("bestmove") => {
+            let mv = tokens.next().map(str::to_string);
+            let ponder = match tokens.next() {
+                Some("ponder") => tokens.next().map(str::to_string),
+                _ => None,
+            };
+            UciEvent::BestMove { mv, ponder }
         }
         _ => UciEvent::Other,
     }
