@@ -70,17 +70,6 @@ pub enum Judgment {
     Blunder,
 }
 
-impl Judgment {
-    /// The PGN annotation glyph.
-    pub fn glyph(self) -> &'static str {
-        match self {
-            Judgment::Inaccuracy => "?!",
-            Judgment::Mistake => "?",
-            Judgment::Blunder => "??",
-        }
-    }
-}
-
 /// A move on Chess.com's expected-points scale ("How are moves classified?", Classification
 /// V2: https://support.chess.com/en/articles/8572705), best first. Brilliant, Tricky and Book
 /// are not detected.

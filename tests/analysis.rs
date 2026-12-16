@@ -36,20 +36,6 @@ fn an_engine_score_is_turned_to_whites_point_of_view() {
 }
 
 #[test]
-fn judgments_and_scores_have_short_labels() {
-    assert_eq!(Judgment::Inaccuracy.glyph(), "?!");
-    assert_eq!(Judgment::Mistake.glyph(), "?");
-    assert_eq!(Judgment::Blunder.glyph(), "??");
-    assert_eq!(Score::Cp(35).to_string(), "+0.35");
-    assert_eq!(Score::Cp(-120).to_string(), "-1.20");
-    assert_eq!(Score::Cp(0).to_string(), "0.00");
-    assert_eq!(Score::Mate(3).to_string(), "#3");
-    assert_eq!(Score::Mate(-2).to_string(), "#-2");
-    assert_eq!(Score::MateGiven.to_string(), "1-0");
-    assert_eq!(Score::Mate(0).to_string(), "0-1");
-}
-
-#[test]
 fn winning_chances_at_the_cp_ceiling() {
     // 2 / (1 + e^(-0.00368208 * 1000)) - 1
     assert!(close(

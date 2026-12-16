@@ -87,7 +87,19 @@ async fn analysing_an_opened_game_marks_the_blunder() {
 
     find(&picker, ".opened-game button.analyse").click();
 
-    wait_for_text(&picker, ".opened-game .moves", "Nf6??").await;
+    let moves = wait_for_text(&picker, ".opened-game .moves", "Nf6??").await;
+
+    assert!(moves.starts_with("1. e4"), "{moves}");
+    let blunder = find(&picker, ".opened-game .moves .move.blunder");
+    assert_eq!(blunder.text_content().as_deref(), Some("Nf6??"));
+    assert_eq!(blunder.title(), "Erro grave");
+    assert_eq!(
+        picker
+            .query_selector_all(".opened-game .moves .move")
+            .unwrap()
+            .length(),
+        7
+    );
 }
 
 #[wasm_bindgen_test]
