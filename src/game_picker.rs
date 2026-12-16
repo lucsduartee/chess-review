@@ -2,7 +2,7 @@
 
 use leptos::prelude::*;
 
-use crate::analysis::{Judgment, MoveReview};
+use crate::analysis::{MoveClass, MoveReview};
 use crate::chesscom::{self, ChessComError, GameSummary};
 use crate::http::{self, HttpError};
 use crate::move_tree::MoveTree;
@@ -71,22 +71,52 @@ pub fn move_text(tree: &MoveTree) -> String {
     crate::board::line_text(tree, &tree.mainline())
 }
 
-/// Like [`move_text`], each move followed by its glyph and the score after it.
-/// `reviews` holds the root first, then the main line, as `analysis::analyse_game` returns.
-pub fn annotated_move_text(tree: &MoveTree, reviews: &[MoveReview]) -> String {
-    let mut text = Vec::new();
-    for (ply, review) in reviews.iter().skip(1).enumerate() {
-        if ply % 2 == 0 {
-            text.push(format!("{}.", ply / 2 + 1));
-        }
-        let glyph = review.judgment.map_or("", Judgment::glyph);
-        text.push(format!(
-            "{}{glyph} {}",
-            tree.san(review.node).unwrap_or_default(),
-            review.score
-        ));
+/// The main line with each move's class symbol and the score after it, one `span.move`
+/// per move. `reviews` holds the root first, then the main line, as `analyse_game` returns.
+fn annotated_moves(tree: &MoveTree, reviews: &[MoveReview]) -> impl IntoView {
+    reviews
+        .iter()
+        .skip(1)
+        .enumerate()
+        .map(|(ply, review)| {
+            let separator = if ply == 0 { "" } else { " " };
+            let number = if ply % 2 == 0 {
+                format!("{}. ", ply / 2 + 1)
+            } else {
+                String::new()
+            };
+            let class = review.class;
+            let text = format!(
+                "{}{}",
+                tree.san(review.node).unwrap_or_default(),
+                class.map_or("", MoveClass::symbol)
+            );
+            view! {
+                {separator}
+                {number}
+                <span
+                    class=format!("move {}", class.map_or("", css_class))
+                    title=class.map_or("", MoveClass::name)
+                >
+                    {text}
+                </span>
+                {format!(" {}", review.score)}
+            }
+        })
+        .collect_view()
+}
+
+fn css_class(class: MoveClass) -> &'static str {
+    match class {
+        MoveClass::Great => "great",
+        MoveClass::Best => "best",
+        MoveClass::Excellent => "excellent",
+        MoveClass::Good => "good",
+        MoveClass::Inaccuracy => "inaccuracy",
+        MoveClass::Mistake => "mistake",
+        MoveClass::Blunder => "blunder",
+        MoveClass::Miss => "miss",
     }
-    text.join(" ")
 }
 
 /// What the panel below the list shows after a click.
@@ -243,8 +273,8 @@ pub fn GamePicker(#[prop(into)] api_base: String) -> impl IntoView {
                             </p>
                             <p class="moves">
                                 {move || match review.get() {
-                                    Some(Review::Done(reviews)) => annotated_move_text(&tree, &reviews),
-                                    _ => move_text(&tree),
+                                    Some(Review::Done(reviews)) => annotated_moves(&tree, &reviews).into_any(),
+                                    _ => move_text(&tree).into_any(),
                                 }}
                             </p>
                         </div>
