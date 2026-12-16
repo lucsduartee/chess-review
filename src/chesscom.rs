@@ -77,3 +77,43 @@ pub fn archives_path(user: &str) -> String {
 pub fn month_path(user: &str, month: Month) -> String {
     format!("/pub/player/{user}/games/{}/{:02}", month.year, month.month)
 }
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct Player {
+    pub username: String,
+    #[serde(default)]
+    pub rating: u32,
+    /// The API's result code for this side: `win`, `resigned`, `agreed`, `stalemate`…
+    pub result: String,
+}
+
+/// One finished game from a monthly archive.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct GameSummary {
+    pub white: Player,
+    pub black: Player,
+    /// Unix seconds.
+    pub end_time: i64,
+    pub time_class: String,
+    #[serde(default)]
+    pub pgn: String,
+    rules: String,
+}
+
+#[derive(Deserialize)]
+struct MonthGames {
+    games: Vec<GameSummary>,
+}
+
+/// The standard-chess games of a monthly archive, newest first.
+pub fn games(month_json: &str) -> Result<Vec<GameSummary>, ChessComError> {
+    let month: MonthGames =
+        serde_json::from_str(month_json).map_err(|err| ChessComError::Json(err.to_string()))?;
+    let mut games: Vec<_> = month
+        .games
+        .into_iter()
+        .filter(|game| game.rules == "chess")
+        .collect();
+    games.sort_by(|a, b| b.end_time.cmp(&a.end_time));
+    Ok(games)
+}

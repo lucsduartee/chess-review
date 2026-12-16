@@ -86,3 +86,33 @@ fn paths_follow_the_pubapi() {
         "/pub/player/lucasduarteee/games/2026/03"
     );
 }
+
+const MONTH: &str = include_str!("fixtures/chesscom/pub/player/lucasduarteee/games/2026/12");
+
+#[test]
+fn games_of_a_month_are_listed_newest_first() {
+    let games = chesscom::games(MONTH).unwrap();
+
+    assert_eq!(games.len(), 15);
+    assert!(games[0].end_time > games[1].end_time);
+    assert_eq!(games[0].white.username, "lucasduarteee");
+    assert_eq!(games[0].black.username, "Opponent14");
+    assert_eq!(games[0].white.rating, 599);
+    assert_eq!(games[0].time_class, "rapid");
+    assert!(games[0].pgn.starts_with("[Event "));
+}
+
+#[test]
+fn games_of_other_variants_are_left_out() {
+    let json = r#"{"games":[
+        {"rules":"chess960","end_time":2,"time_class":"blitz","pgn":"",
+         "white":{"username":"a","rating":1,"result":"win"},"black":{"username":"b","rating":1,"result":"resigned"}},
+        {"rules":"chess","end_time":1,"time_class":"blitz","pgn":"",
+         "white":{"username":"a","rating":1,"result":"win"},"black":{"username":"b","rating":1,"result":"resigned"}}
+    ]}"#;
+
+    let games = chesscom::games(json).unwrap();
+
+    assert_eq!(games.len(), 1);
+    assert_eq!(games[0].end_time, 1);
+}
