@@ -2,6 +2,9 @@
 
 use serde::Deserialize;
 
+use crate::move_tree::MoveTree;
+use crate::pgn::{self, PgnError};
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum ChessComError {
     /// Not 3–25 characters of `a-z`, `0-9`, `_` or `-`; it would go into a URL path.
@@ -129,4 +132,9 @@ pub fn games(month_json: &str) -> Result<Vec<GameSummary>, ChessComError> {
         .collect();
     games.sort_by(|a, b| b.end_time.cmp(&a.end_time));
     Ok(games)
+}
+
+/// Imports the moves of `game` into a move tree.
+pub fn open(game: &GameSummary) -> Result<MoveTree, PgnError> {
+    pgn::import(&game.pgn)
 }

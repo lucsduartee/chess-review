@@ -141,3 +141,17 @@ fn the_result_follows_the_side_that_won() {
         assert_eq!(game_with(draw, draw, "").result(), "½-½", "{draw}");
     }
 }
+
+#[test]
+fn opening_a_game_imports_its_moves() {
+    let game = chesscom::games(MONTH).unwrap().remove(0);
+
+    let tree = chesscom::open(&game).unwrap();
+
+    assert_eq!(tree.san(tree.mainline()[0]), Some("e4"));
+}
+
+#[test]
+fn a_game_with_broken_pgn_does_not_open() {
+    assert!(chesscom::open(&game_with("win", "resigned", "1. e4 e5 2. Ke3 *")).is_err());
+}
