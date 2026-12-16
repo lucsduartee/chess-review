@@ -3,6 +3,8 @@ use leptos::prelude::*;
 pub mod chesscom;
 #[cfg(target_arch = "wasm32")]
 pub mod engine;
+pub mod game_picker;
+pub mod http;
 pub mod move_tree;
 pub mod pgn;
 pub mod uci;
