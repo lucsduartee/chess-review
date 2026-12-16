@@ -19,34 +19,73 @@ async fn sleep(ms: i32) {
     JsFuture::from(promise).await.unwrap();
 }
 
-#[wasm_bindgen_test]
-async fn an_unknown_user_shows_a_message() {
-    leptos::mount::mount_to_body(|| view! { <GamePicker api_base="tests/fixtures/chesscom" /> });
-    let input: HtmlInputElement = document()
-        .query_selector("input.username")
-        .unwrap()
+/// Tests share one page, so each mounts its own picker in its own container.
+fn mount_picker() -> HtmlElement {
+    let container: HtmlElement = document()
+        .create_element("div")
         .unwrap()
         .dyn_into()
         .unwrap();
-    input.set_value("nosuchuser");
+    document().body().unwrap().append_child(&container).unwrap();
+    leptos::mount::mount_to(container.clone(), || {
+        view! { <GamePicker api_base="tests/fixtures/chesscom" /> }
+    })
+    .forget();
+    container
+}
+
+fn find(container: &HtmlElement, selector: &str) -> HtmlElement {
+    container
+        .query_selector(selector)
+        .unwrap()
+        .unwrap()
+        .dyn_into()
+        .unwrap()
+}
+
+fn search(container: &HtmlElement, user: &str) {
+    let input: HtmlInputElement = find(container, "input.username").dyn_into().unwrap();
+    input.set_value(user);
     input
         .dispatch_event(&web_sys::Event::new("input").unwrap())
         .unwrap();
-    let search: HtmlElement = document()
-        .query_selector("button.search")
-        .unwrap()
-        .unwrap()
-        .dyn_into()
-        .unwrap();
+    find(container, "button.search").click();
+}
 
-    search.click();
-
-    let status = document().query_selector("p.status").unwrap().unwrap();
-    for _ in 0..100 {
-        if status.text_content().unwrap() == "Usuário não encontrado no Chess.com" {
-            return;
+async fn wait_for_text(container: &HtmlElement, selector: &str, wanted: &str) -> String {
+    let mut text = String::new();
+    for _ in 0..400 {
+        if let Some(element) = container.query_selector(selector).unwrap() {
+            text = element.text_content().unwrap_or_default();
+            if text.contains(wanted) {
+                return text;
+            }
         }
         sleep(50).await;
     }
-    panic!("status stayed {:?}", status.text_content());
+    panic!("{selector} never contained {wanted:?}; last text {text:?}");
+}
+
+#[wasm_bindgen_test]
+async fn an_unknown_user_shows_a_message() {
+    let picker = mount_picker();
+
+    search(&picker, "nosuchuser");
+
+    wait_for_text(&picker, "p.status", "Usuário não encontrado no Chess.com").await;
+}
+
+#[wasm_bindgen_test]
+async fn analysing_an_opened_game_marks_the_blunder() {
+    // The test runner wraps `Worker` in a blob, which breaks Stockfish's own `.wasm` lookup.
+    js_sys::eval("globalThis.Worker = Worker.prototype.constructor").unwrap();
+    let picker = mount_picker();
+    search(&picker, "scholarsmate");
+    wait_for_text(&picker, "ul.games", "scholarsmate").await;
+    find(&picker, "ul.games button.game").click();
+    wait_for_text(&picker, ".opened-game .moves", "Nf6").await;
+
+    find(&picker, ".opened-game button.analyse").click();
+
+    wait_for_text(&picker, ".opened-game .moves", "Nf6??").await;
 }
