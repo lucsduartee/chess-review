@@ -2,6 +2,7 @@
 
 use leptos::prelude::*;
 
+use crate::analysis::{Judgment, MoveReview};
 use crate::chesscom::{self, ChessComError, GameSummary};
 use crate::http::{self, HttpError};
 use crate::move_tree::MoveTree;
@@ -72,6 +73,24 @@ pub fn move_text(tree: &MoveTree) -> String {
             text.push(format!("{}.", ply / 2 + 1));
         }
         text.push(tree.san(node).unwrap_or_default().to_string());
+    }
+    text.join(" ")
+}
+
+/// Like [`move_text`], each move followed by its glyph and the score after it.
+/// `reviews` holds the root first, then the main line, as `analysis::analyse_game` returns.
+pub fn annotated_move_text(tree: &MoveTree, reviews: &[MoveReview]) -> String {
+    let mut text = Vec::new();
+    for (ply, review) in reviews.iter().skip(1).enumerate() {
+        if ply % 2 == 0 {
+            text.push(format!("{}.", ply / 2 + 1));
+        }
+        let glyph = review.judgment.map_or("", Judgment::glyph);
+        text.push(format!(
+            "{}{glyph} {}",
+            tree.san(review.node).unwrap_or_default(),
+            review.score
+        ));
     }
     text.join(" ")
 }
