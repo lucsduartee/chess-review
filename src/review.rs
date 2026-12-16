@@ -253,6 +253,7 @@ pub fn GameReview(tree: MoveTree) -> impl IntoView {
                     aria-valuemin="0"
                     aria-valuemax="100"
                     aria-valuenow=share
+                    aria-valuetext=score_text
                     style=move || format!("--share: {}%", share())
                 >
                     <div class="eval-white"></div>

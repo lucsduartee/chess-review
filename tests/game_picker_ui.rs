@@ -144,3 +144,17 @@ async fn rows_keep_the_users_side_when_the_name_has_spaces() {
     let row = find(&picker, "ul.games button.game");
     assert_eq!(row.get_attribute("data-outcome").as_deref(), Some("win"));
 }
+
+#[wasm_bindgen_test]
+async fn the_eval_bar_tells_its_score_to_screen_readers() {
+    let picker = mount_picker();
+    search(&picker, "scholarsmate");
+    wait_for_text(&picker, "ul.games", "1-0").await;
+    find(&picker, "ul.games button.game").click();
+    wait_for_text(&picker, ".opened-game .moves", "Nf6").await;
+
+    // A meter hides its children from assistive technology, so the score goes in aria-valuetext.
+    let bar = find(&picker, ".eval-bar");
+    let score = find(&picker, ".eval-score").text_content();
+    assert_eq!(bar.get_attribute("aria-valuetext"), score);
+}
