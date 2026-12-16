@@ -170,3 +170,41 @@ fn judgments_and_scores_have_short_labels() {
     assert_eq!(Score::MateGiven.to_string(), "1-0");
     assert_eq!(Score::Mate(0).to_string(), "0-1");
 }
+
+#[test]
+fn mate_cuts_mirror_for_black() {
+    use Judgment::{Blunder, Inaccuracy, Mistake};
+    // Black moves; scores are from White's point of view, so Black's cp is the negation.
+    for (black_before, judgment) in [(-700, Blunder), (-701, Mistake), (-1000, Inaccuracy)] {
+        assert_eq!(
+            analysis::judge(Score::Cp(-black_before), Score::Mate(2), Black),
+            Some(judgment),
+            "{black_before}"
+        );
+    }
+    for (black_after, judgment) in [(700, Blunder), (701, Mistake), (1000, Inaccuracy)] {
+        assert_eq!(
+            analysis::judge(Score::Mate(-3), Score::Cp(-black_after), Black),
+            Some(judgment),
+            "{black_after}"
+        );
+    }
+    // Black had mate and walks into being mated.
+    assert_eq!(
+        analysis::judge(Score::Mate(-3), Score::MateGiven, Black),
+        Some(Blunder)
+    );
+}
+
+#[test]
+fn winning_chances_at_the_cp_ceiling() {
+    // 2 / (1 + e^(-0.00368208 * 1000)) - 1
+    assert!(close(
+        analysis::winning_chances(1000),
+        0.950_894_872_682_864_5
+    ));
+    assert!(close(
+        analysis::winning_chances(-1000),
+        -0.950_894_872_682_864_5
+    ));
+}
