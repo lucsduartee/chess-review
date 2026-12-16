@@ -186,23 +186,20 @@ fn letting_a_winning_chance_go_after_the_opponents_error_is_a_miss() {
 }
 
 #[test]
-fn each_class_has_a_symbol_a_name_and_an_error_severity() {
+fn each_class_has_a_symbol_and_a_name() {
     use analysis::MoveClass::*;
     let table = [
-        (Great, "!", "Ótimo", None),
-        (Best, "★", "Melhor", None),
-        (Excellent, "✓✓", "Excelente", None),
-        (Good, "✓", "Bom", None),
-        (Inaccuracy, "?!", "Imprecisão", Some(Judgment::Inaccuracy)),
-        (Mistake, "?", "Erro", Some(Judgment::Mistake)),
-        (Blunder, "??", "Erro grave", Some(Judgment::Blunder)),
-        (Miss, "✕", "Oportunidade perdida", Some(Judgment::Mistake)),
+        (Great, "!", "Ótimo"),
+        (Best, "★", "Melhor"),
+        (Excellent, "✓✓", "Excelente"),
+        (Good, "✓", "Bom"),
+        (Inaccuracy, "?!", "Imprecisão"),
+        (Mistake, "?", "Erro"),
+        (Blunder, "??", "Erro grave"),
+        (Miss, "✕", "Oportunidade perdida"),
     ];
-    for (class, symbol, name, judgment) in table {
-        assert_eq!(
-            (class.symbol(), class.name(), class.judgment()),
-            (symbol, name, judgment)
-        );
+    for (class, symbol, name) in table {
+        assert_eq!((class.symbol(), class.name()), (symbol, name));
     }
 }
 
@@ -231,4 +228,34 @@ fn only_the_engines_own_move_can_be_great() {
         after_opponent_error: false,
     };
     assert_eq!(analysis::classify(&close_second), analysis::MoveClass::Best);
+}
+
+#[test]
+fn the_error_severity_follows_the_points_lost_even_for_a_miss() {
+    use Judgment::{Blunder, Mistake};
+    let facts = |best, played, played_best| analysis::MoveFacts {
+        mover: White,
+        best,
+        second: None,
+        played,
+        played_best,
+        after_opponent_error: true,
+    };
+    // A mate given back loses .5; 300 → 100 loses .16 (Python).
+    assert_eq!(
+        analysis::severity(&facts(Score::Mate(1), Score::Cp(0), false)),
+        Some(Blunder)
+    );
+    assert_eq!(
+        analysis::severity(&facts(Score::Cp(300), Score::Cp(100), false)),
+        Some(Mistake)
+    );
+    assert_eq!(
+        analysis::severity(&facts(Score::Cp(300), Score::Cp(0), true)),
+        None
+    );
+    assert_eq!(
+        analysis::severity(&facts(Score::Cp(0), Score::Cp(-10), false)),
+        None
+    );
 }

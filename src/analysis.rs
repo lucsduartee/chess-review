@@ -112,16 +112,6 @@ impl MoveClass {
             MoveClass::Miss => "Oportunidade perdida",
         }
     }
-
-    /// How bad the move was, for the error classes. A Miss loses at least a Mistake's worth.
-    pub fn judgment(self) -> Option<Judgment> {
-        match self {
-            MoveClass::Inaccuracy => Some(Judgment::Inaccuracy),
-            MoveClass::Mistake | MoveClass::Miss => Some(Judgment::Mistake),
-            MoveClass::Blunder => Some(Judgment::Blunder),
-            MoveClass::Great | MoveClass::Best | MoveClass::Excellent | MoveClass::Good => None,
-        }
-    }
 }
 
 /// What the engine said about a move: the parent position's lines and the score after it,
@@ -153,7 +143,7 @@ const MISS_LOSS: f64 = 0.10;
 /// Classifies a move by the expected points it lost against the best line.
 pub fn classify(facts: &MoveFacts) -> MoveClass {
     let points = |score: Score| score.expected_points(facts.mover);
-    let loss = (points(facts.best) - points(facts.played)).max(0.0);
+    let loss = loss(facts);
     let class = if facts.played_best {
         MoveClass::Best
     } else {
@@ -177,6 +167,26 @@ pub fn classify(facts: &MoveFacts) -> MoveClass {
     } else {
         class
     }
+}
+
+/// How bad the move was by the points it lost: `None` for the engine's own move and for
+/// losses under an Inaccuracy. A Miss keeps the severity of what it gave back.
+pub fn severity(facts: &MoveFacts) -> Option<Judgment> {
+    if facts.played_best {
+        return None;
+    }
+    match class_for_loss(loss(facts)) {
+        MoveClass::Inaccuracy => Some(Judgment::Inaccuracy),
+        MoveClass::Mistake => Some(Judgment::Mistake),
+        MoveClass::Blunder => Some(Judgment::Blunder),
+        _ => None,
+    }
+}
+
+/// Expected points the move gave up against the best line, for the mover.
+fn loss(facts: &MoveFacts) -> f64 {
+    let points = |score: Score| score.expected_points(facts.mover);
+    (points(facts.best) - points(facts.played)).max(0.0)
 }
 
 fn class_for_loss(loss: f64) -> MoveClass {
@@ -258,8 +268,8 @@ pub async fn analyse_game(
             .iter()
             .map(|line| Score::from_engine(line.score.clone(), turn));
         let score = lines.next().ok_or(AnalysisError::NoLine(node))?;
-        let class = tree.parent(node).zip(reviews.last()).map(|(parent, prev)| {
-            classify(&MoveFacts {
+        let facts = tree.parent(node).zip(reviews.last()).map(|(parent, prev)| {
+            MoveFacts {
                 // The mover is the side to move in the parent position.
                 mover: tree.position(parent).turn(),
                 best: prev.score,
@@ -271,15 +281,15 @@ pub async fn analyse_game(
                     prev.judgment,
                     Some(Judgment::Mistake | Judgment::Blunder)
                 ),
-            })
+            }
         });
         parent_second = lines.next();
         reviews.push(MoveReview {
             node,
             score,
             best_move: analysis.best_move,
-            class,
-            judgment: class.and_then(MoveClass::judgment),
+            class: facts.as_ref().map(classify),
+            judgment: facts.as_ref().and_then(severity),
         });
     }
     Ok(reviews)
