@@ -2,9 +2,9 @@
 //! the others are variations.
 
 use shakmaty::fen::Fen;
-use shakmaty::san::SanPlus;
+use shakmaty::san::{San, SanPlus};
 use shakmaty::uci::UciMove;
-use shakmaty::{CastlingMode, Chess, EnPassantMode, Move, Position};
+use shakmaty::{CastlingMode, Chess, EnPassantMode, Move};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NodeId(usize);
@@ -61,12 +61,25 @@ impl MoveTree {
             .map_err(|_| MoveError::InvalidUci)?
             .to_move(position)
             .map_err(|_| MoveError::Illegal)?;
+        Ok(self.play_move(from, mv))
+    }
+
+    /// Plays a SAN move (as read from PGN) from `from`.
+    pub fn play_san(&mut self, from: NodeId, san: &San) -> Result<NodeId, MoveError> {
+        let mv = san
+            .to_move(&self.nodes[from.0].position)
+            .map_err(|_| MoveError::Illegal)?;
+        Ok(self.play_move(from, mv))
+    }
+
+    fn play_move(&mut self, from: NodeId, mv: Move) -> NodeId {
+        let position = &self.nodes[from.0].position;
         if let Some(&existing) = self.nodes[from.0]
             .children
             .iter()
             .find(|child| self.nodes[child.0].mv.as_ref() == Some(&mv))
         {
-            return Ok(existing);
+            return existing;
         }
         let mut next = position.clone();
         let san = SanPlus::from_move_and_play_unchecked(&mut next, mv).to_string();
@@ -79,7 +92,7 @@ impl MoveTree {
             children: Vec::new(),
         });
         self.nodes[from.0].children.push(id);
-        Ok(id)
+        id
     }
 
     /// The nodes after the root that follow the first child at every step.
