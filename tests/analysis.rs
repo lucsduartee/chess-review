@@ -256,3 +256,12 @@ fn the_expected_points_lost_pick_the_class() {
         assert_eq!(analysis::classify(&facts(Black, Score::Cp(-cp))), class, "Black {cp}");
     }
 }
+
+#[test]
+fn the_engines_own_move_is_best_even_when_the_next_search_sees_less() {
+    let played_best = analysis::MoveFacts {
+        played_best: true,
+        ..facts(White, Score::Cp(-100))
+    };
+    assert_eq!(analysis::classify(&played_best), analysis::MoveClass::Best);
+}

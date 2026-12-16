@@ -116,6 +116,9 @@ pub struct MoveFacts {
 
 /// Classifies a move by the expected points it lost against the best line.
 pub fn classify(facts: &MoveFacts) -> MoveClass {
+    if facts.played_best {
+        return MoveClass::Best;
+    }
     let loss = (facts.best.expected_points(facts.mover)
         - facts.played.expected_points(facts.mover))
     .max(0.0);
