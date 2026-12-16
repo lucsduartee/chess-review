@@ -1,0 +1,50 @@
+use chess_review::chesscom::ChessComError;
+use chess_review::game_picker::SearchError;
+use chess_review::http::HttpError;
+
+#[test]
+fn each_search_error_has_a_message_for_the_user() {
+    let cases = [
+        (
+            SearchError::Data(ChessComError::InvalidUsername),
+            "Usuário inválido: use de 3 a 25 letras, números, _ ou -",
+        ),
+        (
+            SearchError::Http(HttpError::NotFound),
+            "Usuário não encontrado no Chess.com",
+        ),
+        (
+            SearchError::Http(HttpError::Status(429)),
+            "Muitas requisições ao Chess.com, tente de novo em instantes",
+        ),
+        (
+            SearchError::Http(HttpError::Status(500)),
+            "O Chess.com respondeu com erro 500",
+        ),
+        (
+            SearchError::Http(HttpError::Network("x".into())),
+            "Sem conexão com o Chess.com",
+        ),
+        (
+            SearchError::Data(ChessComError::BadArchive),
+            "Resposta inesperada do Chess.com",
+        ),
+        (
+            SearchError::NoGames,
+            "Nenhuma partida de xadrez padrão encontrada",
+        ),
+    ];
+    for (error, message) in cases {
+        assert_eq!(error.to_string(), message, "{error:?}");
+    }
+}
+
+#[test]
+fn moves_are_numbered_by_move_pair() {
+    let tree = chess_review::pgn::import("1. e4 c5 2. Nf3 *").unwrap();
+
+    assert_eq!(
+        chess_review::game_picker::move_text(&tree),
+        "1. e4 c5 2. Nf3"
+    );
+}

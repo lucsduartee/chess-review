@@ -1,12 +1,18 @@
 use leptos::prelude::*;
 
+pub mod chesscom;
 #[cfg(target_arch = "wasm32")]
 pub mod engine;
+pub mod game_picker;
+pub mod http;
 pub mod move_tree;
 pub mod pgn;
 pub mod uci;
 
 #[component]
 pub fn App() -> impl IntoView {
-    view! { <h1>"chess-review"</h1> }
+    view! {
+        <h1>"chess-review"</h1>
+        <game_picker::GamePicker api_base="https://api.chess.com" />
+    }
 }

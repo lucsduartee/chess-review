@@ -181,6 +181,8 @@ dependencies = [
  "js-sys",
  "leptos",
  "pgn-reader",
+ "serde",
+ "serde_json",
  "shakmaty",
  "wasm-bindgen",
  "wasm-bindgen-futures",
