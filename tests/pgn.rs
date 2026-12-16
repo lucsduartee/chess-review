@@ -48,3 +48,11 @@ fn a_custom_start_position_is_rejected() {
 fn set_up_zero_is_the_standard_start() {
     assert_eq!(sans("[SetUp \"0\"]\n\n1. d4 *"), ["d4"]);
 }
+
+#[test]
+fn nags_and_variations_are_skipped() {
+    assert_eq!(
+        sans("1. e4 $1 e5 (1... c5 2. Nf3) 2. Nf3 {a comment} Nc6 *"),
+        ["e4", "e5", "Nf3", "Nc6"]
+    );
+}
