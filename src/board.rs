@@ -1,6 +1,6 @@
 //! Geometry and labels for drawing a position, independent of the UI.
 
-use crate::analysis::{Score, winning_chances};
+use crate::analysis::Score;
 use crate::move_tree::{MoveTree, NodeId};
 use shakmaty::{Chess, Color, Piece, Position, Rank, Role, Square};
 
@@ -28,13 +28,7 @@ pub fn piece_glyph(piece: Piece) -> char {
 
 /// White's part of the eval bar, from 0 (Black wins) to 1 (White wins).
 pub fn white_share(score: Score) -> f64 {
-    match score {
-        Score::Cp(cp) => (1.0 + winning_chances(cp)) / 2.0,
-        Score::Mate(moves) if moves > 0 => 1.0,
-        Score::MateGiven => 1.0,
-        // Black mates, or White is mated (`Mate(0)`).
-        Score::Mate(_) => 0.0,
-    }
+    score.expected_points(Color::White)
 }
 
 /// The UCI move of clicking `from` then `to`; a pawn reaching the last rank becomes a queen.
