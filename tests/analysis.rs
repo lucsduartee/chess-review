@@ -139,8 +139,34 @@ fn losing_a_forced_mate_is_judged_by_what_is_left() {
 fn other_mate_transitions_are_not_judged() {
     // A longer mate for the same side, a mate that gets shorter, and delivering mate.
     assert_eq!(analysis::judge(Score::Mate(3), Score::Mate(5), White), None);
-    assert_eq!(analysis::judge(Score::Mate(-3), Score::Mate(-1), White), None);
-    assert_eq!(analysis::judge(Score::Mate(1), Score::MateGiven, White), None);
-    assert_eq!(analysis::judge(Score::Cp(200), Score::MateGiven, White), None);
-    assert_eq!(analysis::judge(Score::Mate(-1), Score::Mate(0), Black), None);
+    assert_eq!(
+        analysis::judge(Score::Mate(-3), Score::Mate(-1), White),
+        None
+    );
+    assert_eq!(
+        analysis::judge(Score::Mate(1), Score::MateGiven, White),
+        None
+    );
+    assert_eq!(
+        analysis::judge(Score::Cp(200), Score::MateGiven, White),
+        None
+    );
+    assert_eq!(
+        analysis::judge(Score::Mate(-1), Score::Mate(0), Black),
+        None
+    );
+}
+
+#[test]
+fn judgments_and_scores_have_short_labels() {
+    assert_eq!(Judgment::Inaccuracy.glyph(), "?!");
+    assert_eq!(Judgment::Mistake.glyph(), "?");
+    assert_eq!(Judgment::Blunder.glyph(), "??");
+    assert_eq!(Score::Cp(35).to_string(), "+0.35");
+    assert_eq!(Score::Cp(-120).to_string(), "-1.20");
+    assert_eq!(Score::Cp(0).to_string(), "0.00");
+    assert_eq!(Score::Mate(3).to_string(), "#3");
+    assert_eq!(Score::Mate(-2).to_string(), "#-2");
+    assert_eq!(Score::MateGiven.to_string(), "1-0");
+    assert_eq!(Score::Mate(0).to_string(), "0-1");
 }

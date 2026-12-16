@@ -58,6 +58,31 @@ pub enum Judgment {
     Blunder,
 }
 
+impl Judgment {
+    /// The PGN annotation glyph.
+    pub fn glyph(self) -> &'static str {
+        match self {
+            Judgment::Inaccuracy => "?!",
+            Judgment::Mistake => "?",
+            Judgment::Blunder => "??",
+        }
+    }
+}
+
+/// From White's point of view: `+0.35`, `#3` (White mates), `#-2` (Black mates),
+/// `1-0` / `0-1` once a side is checkmated.
+impl std::fmt::Display for Score {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match *self {
+            Score::Cp(cp) if cp > 0 => write!(f, "+{:.2}", f64::from(cp) / 100.0),
+            Score::Cp(cp) => write!(f, "{:.2}", f64::from(cp) / 100.0),
+            Score::Mate(0) => f.write_str("0-1"),
+            Score::Mate(n) => write!(f, "#{n}"),
+            Score::MateGiven => f.write_str("1-0"),
+        }
+    }
+}
+
 /// Judges the move by `mover` that took the evaluation from `prev` to `next`
 /// (both from White's point of view), as Lichess `Advice.apply`.
 pub fn judge(prev: Score, next: Score, mover: Color) -> Option<Judgment> {
