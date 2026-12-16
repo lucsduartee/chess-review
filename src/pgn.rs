@@ -2,7 +2,7 @@
 
 use std::ops::ControlFlow;
 
-use pgn_reader::{Reader, SanPlus, Visitor};
+use pgn_reader::{RawTag, Reader, SanPlus, Visitor};
 
 use crate::move_tree::{MoveTree, NodeId};
 
@@ -14,6 +14,8 @@ pub enum PgnError {
     IllegalMove { ply: usize, san: String },
     /// The text is not valid PGN.
     Syntax(String),
+    /// The game starts from a `FEN` tag; only the standard start is supported.
+    CustomStart,
 }
 
 pub fn import(pgn: &str) -> Result<MoveTree, PgnError> {
@@ -32,6 +34,18 @@ impl Visitor for Importer {
     type Output = Result<MoveTree, PgnError>;
 
     fn begin_tags(&mut self) -> ControlFlow<Self::Output, Self::Tags> {
+        ControlFlow::Continue(())
+    }
+
+    fn tag(
+        &mut self,
+        _tags: &mut (),
+        name: &[u8],
+        _value: RawTag<'_>,
+    ) -> ControlFlow<Self::Output> {
+        if name == b"FEN" {
+            return ControlFlow::Break(Err(PgnError::CustomStart));
+        }
         ControlFlow::Continue(())
     }
 

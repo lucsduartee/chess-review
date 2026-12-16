@@ -36,3 +36,15 @@ fn an_unterminated_comment_is_a_syntax_error() {
         Err(PgnError::Syntax(_))
     ));
 }
+
+#[test]
+fn a_custom_start_position_is_rejected() {
+    let pgn = "[SetUp \"1\"]\n[FEN \"6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1\"]\n\n1. Ra8# *";
+
+    assert_eq!(pgn::import(pgn).err(), Some(PgnError::CustomStart));
+}
+
+#[test]
+fn set_up_zero_is_the_standard_start() {
+    assert_eq!(sans("[SetUp \"0\"]\n\n1. d4 *"), ["d4"]);
+}
