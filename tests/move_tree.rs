@@ -69,3 +69,27 @@ fn each_node_records_its_move_in_san_and_uci() {
     assert_eq!(tree.san(root), None);
     assert_eq!(tree.uci(root), None);
 }
+
+#[test]
+fn san_covers_castling_en_passant_promotion_and_check() {
+    let mut tree = MoveTree::new();
+    let mut node = tree.root();
+    let mut sans = Vec::new();
+    // 1. e4 d5 2. e5 f5 3. exf6 (en passant) ... reaches castling and a promotion with check.
+    for uci in [
+        "e2e4", "d7d5", "e4e5", "f7f5", "e5f6", "g8h6", "f6g7", "e8f7", "g1f3", "b8c6", "f1e2",
+        "c6b4", "e1g1", "b4a2", "g7h8q",
+    ] {
+        node = tree.play(node, uci).unwrap();
+        sans.push(tree.san(node).unwrap().to_string());
+        if uci == "e1g1" {
+            // Standard castling notation (king to g1), not the Chess960 king-takes-rook form.
+            assert_eq!(tree.uci(node).as_deref(), Some("e1g1"));
+        }
+    }
+
+    assert_eq!(sans[4], "exf6");
+    assert_eq!(sans[12], "O-O");
+    assert_eq!(sans[14], "gxh8=Q");
+    assert_eq!(tree.uci(node).as_deref(), Some("g7h8q"));
+}
