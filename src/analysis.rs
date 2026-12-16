@@ -48,3 +48,35 @@ impl Score {
         }
     }
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Judgment {
+    Inaccuracy,
+    Mistake,
+    Blunder,
+}
+
+/// Judges the move by `mover` that took the evaluation from `prev` to `next`
+/// (both from White's point of view), as Lichess `Advice.apply`.
+pub fn judge(prev: Score, next: Score, mover: Color) -> Option<Judgment> {
+    cp_advice(prev, next, mover)
+}
+
+fn cp_advice(prev: Score, next: Score, mover: Color) -> Option<Judgment> {
+    let (Score::Cp(prev), Score::Cp(next)) = (prev, next) else {
+        return None;
+    };
+    let delta = winning_chances(next) - winning_chances(prev);
+    let drop = match mover {
+        Color::White => -delta,
+        Color::Black => delta,
+    };
+    [
+        (0.3, Judgment::Blunder),
+        (0.2, Judgment::Mistake),
+        (0.1, Judgment::Inaccuracy),
+    ]
+    .into_iter()
+    .find(|&(threshold, _)| threshold <= drop)
+    .map(|(_, judgment)| judgment)
+}
