@@ -12,13 +12,15 @@ pub enum PgnError {
     NoGame,
     /// The move at `ply` (1 = White's first move) is not legal in its position.
     IllegalMove { ply: usize, san: String },
+    /// The text is not valid PGN.
+    Syntax(String),
 }
 
 pub fn import(pgn: &str) -> Result<MoveTree, PgnError> {
     let mut reader = Reader::new(pgn.as_bytes());
     reader
         .read_game(&mut Importer)
-        .unwrap()
+        .map_err(|err| PgnError::Syntax(err.to_string()))?
         .ok_or(PgnError::NoGame)?
 }
 

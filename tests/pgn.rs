@@ -28,3 +28,11 @@ fn an_illegal_move_is_reported_with_its_ply() {
         })
     );
 }
+
+#[test]
+fn an_unterminated_comment_is_a_syntax_error() {
+    assert!(matches!(
+        pgn::import("1. e4 { never closed"),
+        Err(PgnError::Syntax(_))
+    ));
+}
