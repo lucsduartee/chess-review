@@ -1,4 +1,5 @@
 use chess_review::move_tree::{MoveError, MoveTree};
+use shakmaty::Position;
 
 #[test]
 fn a_legal_move_leads_to_the_new_position() {
@@ -104,4 +105,11 @@ fn the_main_line_follows_first_children() {
     tree.play(e4, "c7c5").unwrap();
 
     assert_eq!(tree.mainline(), vec![e4, e5]);
+}
+
+#[test]
+fn a_node_exposes_its_position_for_legal_moves() {
+    let tree = MoveTree::new();
+
+    assert_eq!(tree.position(tree.root()).legal_moves().len(), 20);
 }

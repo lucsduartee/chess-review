@@ -65,7 +65,7 @@ impl MoveTree {
     }
 
     /// Plays a SAN move (as read from PGN) from `from`.
-    pub fn play_san(&mut self, from: NodeId, san: &San) -> Result<NodeId, MoveError> {
+    pub(crate) fn play_san(&mut self, from: NodeId, san: &San) -> Result<NodeId, MoveError> {
         let mv = san
             .to_move(&self.nodes[from.0].position)
             .map_err(|_| MoveError::Illegal)?;
@@ -122,6 +122,11 @@ impl MoveTree {
         self.nodes[id.0]
             .mv
             .map(|mv| mv.to_uci(CastlingMode::Standard).to_string())
+    }
+
+    /// The position at `id`, e.g. to list its legal moves.
+    pub fn position(&self, id: NodeId) -> &Chess {
+        &self.nodes[id.0].position
     }
 
     pub fn fen(&self, id: NodeId) -> String {
