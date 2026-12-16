@@ -51,7 +51,7 @@ fn moves_are_numbered_by_move_pair() {
 
 #[test]
 fn analysed_moves_carry_their_glyph_and_score() {
-    use chess_review::analysis::{Judgment, MoveReview, Score};
+    use chess_review::analysis::{MoveClass, MoveReview, Score};
 
     let tree = chess_review::pgn::import("1. f3 e5 2. g4 Qh4# *").unwrap();
     let scores = [
@@ -61,22 +61,23 @@ fn analysed_moves_carry_their_glyph_and_score() {
         Score::Mate(-1),
         Score::Mate(0),
     ];
-    let judgments = [
+    let classes = [
         None,
-        Some(Judgment::Inaccuracy),
-        None,
-        Some(Judgment::Blunder),
-        None,
+        Some(MoveClass::Inaccuracy),
+        Some(MoveClass::Best),
+        Some(MoveClass::Blunder),
+        Some(MoveClass::Best),
     ];
     let nodes = std::iter::once(tree.root()).chain(tree.mainline());
     let reviews: Vec<_> = nodes
         .zip(scores)
-        .zip(judgments)
-        .map(|((node, score), judgment)| MoveReview {
+        .zip(classes)
+        .map(|((node, score), class)| MoveReview {
             node,
             score,
             best_move: None,
-            judgment,
+            class,
+            judgment: class.and_then(MoveClass::judgment),
         })
         .collect();
 
