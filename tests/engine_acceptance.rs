@@ -15,6 +15,10 @@ const MATE_IN_ONE: &str = "6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1";
 
 #[wasm_bindgen_test]
 async fn engine_finds_the_mate_in_one_with_three_lines() {
+    // wasm-bindgen-test-runner 0.2.130 wraps `Worker` in a blob (server.rs:98-147), so inside the
+    // worker `location` is the blob and Stockfish cannot locate its .wasm. The app has no wrapper;
+    // restore the native constructor, which the wrapper keeps as `Worker.prototype.constructor`.
+    js_sys::eval("globalThis.Worker = Worker.prototype.constructor").unwrap();
     let mut engine = Engine::spawn(ENGINE_URL, TIMEOUT_MS)
         .await
         .expect("engine should start");
@@ -27,5 +31,8 @@ async fn engine_finds_the_mate_in_one_with_three_lines() {
     assert_eq!(analysis.best_move.as_deref(), Some("a1a8"));
     assert_eq!(analysis.lines.len(), 3);
     assert_eq!(analysis.lines[0].score, Score::Mate(1));
-    assert_eq!(analysis.lines[0].pv.first().map(String::as_str), Some("a1a8"));
+    assert_eq!(
+        analysis.lines[0].pv.first().map(String::as_str),
+        Some("a1a8")
+    );
 }
