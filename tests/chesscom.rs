@@ -69,3 +69,20 @@ fn an_archive_url_without_a_year_and_month_is_rejected() {
 fn malformed_json_is_an_error() {
     assert!(matches!(chesscom::months("{"), Err(ChessComError::Json(_))));
 }
+
+#[test]
+fn paths_follow_the_pubapi() {
+    let month = Month {
+        year: 2026,
+        month: 3,
+    };
+
+    assert_eq!(
+        chesscom::archives_path("lucasduarteee"),
+        "/pub/player/lucasduarteee/games/archives"
+    );
+    assert_eq!(
+        chesscom::month_path("lucasduarteee", month),
+        "/pub/player/lucasduarteee/games/2026/03"
+    );
+}

@@ -67,3 +67,13 @@ pub fn username(input: &str) -> Result<String, ChessComError> {
         Err(ChessComError::InvalidUsername)
     }
 }
+
+/// Path of the archives list, relative to the API base. `user` must come from [`username`].
+pub fn archives_path(user: &str) -> String {
+    format!("/pub/player/{user}/games/archives")
+}
+
+/// Path of one month of games, relative to the API base. `user` must come from [`username`].
+pub fn month_path(user: &str, month: Month) -> String {
+    format!("/pub/player/{user}/games/{}/{:02}", month.year, month.month)
+}
