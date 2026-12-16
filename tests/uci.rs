@@ -82,3 +82,14 @@ fn parses_a_bestmove_with_ponder() {
         }
     );
 }
+
+#[test]
+fn reads_bestmove_none_as_no_move() {
+    assert_eq!(
+        parse_line("bestmove (none)"),
+        UciEvent::BestMove {
+            mv: None,
+            ponder: None,
+        }
+    );
+}

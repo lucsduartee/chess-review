@@ -39,7 +39,8 @@ pub fn parse_line(line: &str) -> UciEvent {
             UciEvent::Info(parse_info(tokens))
         }
         Some("bestmove") => {
-            let mv = tokens.next().map(str::to_string);
+            // "(none)" means there is no legal move (mate or stalemate)
+            let mv = tokens.next().filter(|m| *m != "(none)").map(str::to_string);
             let ponder = match tokens.next() {
                 Some("ponder") => tokens.next().map(str::to_string),
                 _ => None,
