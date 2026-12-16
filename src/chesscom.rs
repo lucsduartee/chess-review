@@ -87,6 +87,7 @@ pub struct Player {
     #[serde(default)]
     pub rating: u32,
     /// The API's result code for this side: `win`, `resigned`, `agreed`, `stalemate`…
+    #[serde(default)]
     pub result: String,
 }
 
@@ -97,9 +98,12 @@ pub struct GameSummary {
     pub black: Player,
     /// Unix seconds.
     pub end_time: i64,
+    #[serde(default)]
     pub time_class: String,
     #[serde(default)]
     pub pgn: String,
+    /// Missing means unknown, which is filtered out like any variant.
+    #[serde(default)]
     rules: String,
 }
 

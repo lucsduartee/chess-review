@@ -155,3 +155,17 @@ fn opening_a_game_imports_its_moves() {
 fn a_game_with_broken_pgn_does_not_open() {
     assert!(chesscom::open(&game_with("win", "resigned", "1. e4 e5 2. Ke3 *")).is_err());
 }
+
+#[test]
+fn a_game_missing_optional_fields_does_not_hide_the_others() {
+    let json = r#"{"games":[
+        {"end_time":2,"white":{"username":"a"},"black":{"username":"b"}},
+        {"rules":"chess","end_time":1,"time_class":"blitz","pgn":"1. e4 *",
+         "white":{"username":"a","rating":1,"result":"win"},"black":{"username":"b","rating":1,"result":"resigned"}}
+    ]}"#;
+
+    let games = chesscom::games(json).unwrap();
+
+    assert_eq!(games.len(), 1);
+    assert_eq!(games[0].end_time, 1);
+}
