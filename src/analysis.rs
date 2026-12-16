@@ -59,7 +59,25 @@ pub enum Judgment {
 /// Judges the move by `mover` that took the evaluation from `prev` to `next`
 /// (both from White's point of view), as Lichess `Advice.apply`.
 pub fn judge(prev: Score, next: Score, mover: Color) -> Option<Judgment> {
-    cp_advice(prev, next, mover)
+    cp_advice(prev, next, mover).or_else(|| mate_advice(prev, next, mover))
+}
+
+/// Lichess `MateAdvice`: only the transitions `MateSequence` names, seen from the mover.
+fn mate_advice(prev: Score, next: Score, mover: Color) -> Option<Judgment> {
+    let (prev, next) = (prev.pov(mover), next.pov(mover));
+    let cp_or_zero = |score: Score| match score {
+        Score::Cp(cp) => cp,
+        _ => 0,
+    };
+    match (prev, next) {
+        // MateCreated: the mover now gets mated.
+        (Score::Cp(_), Score::Mate(n)) if n <= 0 => Some(match cp_or_zero(prev) {
+            cp if cp < -999 => Judgment::Inaccuracy,
+            cp if cp < -700 => Judgment::Mistake,
+            _ => Judgment::Blunder,
+        }),
+        _ => None,
+    }
 }
 
 fn cp_advice(prev: Score, next: Score, mover: Color) -> Option<Judgment> {

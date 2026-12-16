@@ -67,3 +67,37 @@ fn a_gain_is_never_judged() {
     assert_eq!(analysis::judge(Score::Cp(0), Score::Cp(300), White), None);
     assert_eq!(analysis::judge(Score::Cp(0), Score::Cp(-300), Black), None);
 }
+
+#[test]
+fn allowing_a_forced_mate_is_judged_by_how_bad_the_position_already_was() {
+    use Judgment::{Blunder, Inaccuracy, Mistake};
+    // White moves and Black now mates in 2; the cut uses White's evaluation before the move.
+    let cases = [
+        (50, Blunder),
+        (-700, Blunder),
+        (-701, Mistake),
+        (-999, Mistake),
+        (-1000, Inaccuracy),
+    ];
+    for (before, judgment) in cases {
+        assert_eq!(
+            analysis::judge(Score::Cp(before), Score::Mate(-2), White),
+            Some(judgment),
+            "{before}"
+        );
+    }
+    // Black moves and White now mates in 2 (scores stay from White's point of view).
+    assert_eq!(
+        analysis::judge(Score::Cp(-50), Score::Mate(2), Black),
+        Some(Blunder)
+    );
+    // The mover is checkmated at once.
+    assert_eq!(
+        analysis::judge(Score::Cp(0), Score::Mate(0), White),
+        Some(Blunder)
+    );
+    assert_eq!(
+        analysis::judge(Score::Cp(0), Score::MateGiven, Black),
+        Some(Blunder)
+    );
+}
