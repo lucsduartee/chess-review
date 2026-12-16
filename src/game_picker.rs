@@ -13,6 +13,28 @@ pub enum SearchError {
     NoGames,
 }
 
+impl std::fmt::Display for SearchError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            SearchError::Data(ChessComError::InvalidUsername) => {
+                f.write_str("Usuário inválido: use de 3 a 25 letras, números, _ ou -")
+            }
+            SearchError::Data(_) => f.write_str("Resposta inesperada do Chess.com"),
+            SearchError::Http(HttpError::NotFound) => {
+                f.write_str("Usuário não encontrado no Chess.com")
+            }
+            SearchError::Http(HttpError::Status(429)) => {
+                f.write_str("Muitas requisições ao Chess.com, tente de novo em instantes")
+            }
+            SearchError::Http(HttpError::Status(status)) => {
+                write!(f, "O Chess.com respondeu com erro {status}")
+            }
+            SearchError::Http(HttpError::Network(_)) => f.write_str("Sem conexão com o Chess.com"),
+            SearchError::NoGames => f.write_str("Nenhuma partida de xadrez padrão encontrada"),
+        }
+    }
+}
+
 /// Finds the standard games of `input`'s most recent month on the API at `api_base`.
 pub async fn search(api_base: &str, input: &str) -> Result<Vec<GameSummary>, SearchError> {
     let user = chesscom::username(input).map_err(SearchError::Data)?;
