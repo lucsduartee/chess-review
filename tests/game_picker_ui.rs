@@ -90,6 +90,9 @@ async fn analysing_an_opened_game_marks_the_blunder() {
     let moves = wait_for_text(&picker, ".opened-game .moves", "Nf6??").await;
 
     assert!(moves.starts_with("1. e4"), "{moves}");
+    for numbered in [" 2. Qh5", " 3. Bc4", " 4. Qxf7#"] {
+        assert!(moves.contains(numbered), "{numbered} missing in {moves}");
+    }
     let blunder = find(&picker, ".opened-game .moves .move.blunder");
     assert_eq!(blunder.text_content().as_deref(), Some("Nf6??"));
     assert_eq!(blunder.title(), "Erro grave");

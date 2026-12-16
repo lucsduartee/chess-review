@@ -259,3 +259,14 @@ fn the_error_severity_follows_the_points_lost_even_for_a_miss() {
         None
     );
 }
+
+#[test]
+fn scores_have_short_labels() {
+    assert_eq!(Score::Cp(35).to_string(), "+0.35");
+    assert_eq!(Score::Cp(-120).to_string(), "-1.20");
+    assert_eq!(Score::Cp(0).to_string(), "0.00");
+    assert_eq!(Score::Mate(3).to_string(), "#3");
+    assert_eq!(Score::Mate(-2).to_string(), "#-2");
+    assert_eq!(Score::MateGiven.to_string(), "1-0");
+    assert_eq!(Score::Mate(0).to_string(), "0-1");
+}
