@@ -1,0 +1,64 @@
+//! Parsing of the text lines a UCI engine prints.
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Score {
+    Centipawns(i32),
+    Mate(i32),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Bound {
+    Lower,
+    Upper,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Info {
+    pub depth: Option<u32>,
+    pub multipv: u32,
+    pub score: Option<Score>,
+    pub bound: Option<Bound>,
+    pub pv: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum UciEvent {
+    Info(Info),
+    Other,
+}
+
+pub fn parse_line(line: &str) -> UciEvent {
+    let mut tokens = line.split_whitespace();
+    match tokens.next() {
+        Some("info") => UciEvent::Info(parse_info(tokens)),
+        _ => UciEvent::Other,
+    }
+}
+
+fn parse_info<'a>(mut tokens: impl Iterator<Item = &'a str>) -> Info {
+    let mut info = Info {
+        depth: None,
+        multipv: 1,
+        score: None,
+        bound: None,
+        pv: Vec::new(),
+    };
+    while let Some(token) = tokens.next() {
+        match token {
+            "depth" => info.depth = tokens.next().and_then(|v| v.parse().ok()),
+            "multipv" => info.multipv = tokens.next().and_then(|v| v.parse().ok()).unwrap_or(1),
+            "score" => {
+                info.score = match (tokens.next(), tokens.next().and_then(|v| v.parse().ok())) {
+                    (Some("cp"), Some(value)) => Some(Score::Centipawns(value)),
+                    _ => None,
+                }
+            }
+            // pv is always the last field: everything after it is a move
+            "pv" => {
+                info.pv = tokens.by_ref().map(str::to_string).collect();
+            }
+            _ => {}
+        }
+    }
+    info
+}
