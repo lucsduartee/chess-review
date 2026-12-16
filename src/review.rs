@@ -253,10 +253,12 @@ pub fn GameReview(tree: MoveTree) -> impl IntoView {
                     aria-valuemin="0"
                     aria-valuemax="100"
                     aria-valuenow=share
+                    style=move || format!("--share: {}%", share())
                 >
-                    <div class="eval-white" style:height=move || format!("{}%", share())></div>
+                    <div class="eval-white"></div>
+                    // The score sits on the divide between White's and Black's parts.
+                    <span class="eval-score">{score_text}</span>
                 </div>
-                <span class="eval-score">{score_text}</span>
             </div>
             <div class="board-column">
                 <svg class="board" viewBox="0 0 8 8" data-fen=fen>
