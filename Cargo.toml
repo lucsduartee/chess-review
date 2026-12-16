@@ -1,0 +1,11 @@
+[package]
+name = "chess-review"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+leptos = { version = "0.8.23", features = ["csr"] }
+
+[dev-dependencies]
+wasm-bindgen-test = "0.3"
