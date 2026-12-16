@@ -19,7 +19,10 @@ CI (`.github/workflows/ci.yml`) runs on every PR: fmt, both clippy runs, `cargo 
 - Browser-only tests live in `tests/` behind `#![cfg(target_arch = "wasm32")]` with `wasm_bindgen_test_configure!(run_in_browser)`, so `cargo test` on the host skips them.
 - The site lives under `/chess-review/`, not `/`. `index.html` carries `<base data-trunk-public-url />`; resolve any runtime asset URL (workers, fetches of bundled files) against `document.baseURI`, never an absolute `/path`.
 
-## Notes for the Stockfish engine (sub-issue #3)
+## Stockfish engine
 
-- Ship `stockfish-19-lite-single.js` and `.wasm` side by side in `dist` with Trunk `<link data-trunk rel="copy-file" href="..."/>`; the `.js` loads the `.wasm` from its own directory.
-- Stockfish and stockfish.js are GPL-3.0: ship their license notice, the exact version and a link to the corresponding source next to the files.
+- `engine/` holds the vendored stockfish.js lite single-threaded build (version, sha256 and source link in `engine/README.md`, GPL text in `engine/Copying.txt`). `index.html` ships the whole folder with `<link data-trunk rel="copy-dir" href="engine" />`, so the `.js`, the `.wasm` it loads from its own directory, and the license notice stay side by side in `dist/engine/`.
+- `src/uci.rs` parses engine output and is tested natively (`tests/uci.rs`). `src/engine.rs` (wasm32 only) runs the engine in a Web Worker: `Engine::spawn(url, timeout_ms)` then `analyse(&mut self, fen, depth, lines)`. Drop the `Engine` after an error; dropping terminates the worker.
+- Worker URL: in the app, resolve it against `document.baseURI` (`engine/stockfish-19-lite-single.js`), never `/engine/...`. In browser tests the runner serves the crate root, so the relative path works.
+- wasm-bindgen-test-runner wraps `Worker` in a blob, which breaks Stockfish's own `.wasm` lookup. Browser tests that spawn the engine first restore the native constructor: `js_sys::eval("globalThis.Worker = Worker.prototype.constructor")` (see `tests/engine_acceptance.rs`).
+- To update the engine, follow `engine/README.md` and rerun `wasm-pack test --headless --chrome --test engine_acceptance`.
