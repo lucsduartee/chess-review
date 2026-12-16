@@ -54,6 +54,8 @@ fn parse_info<'a>(mut tokens: impl Iterator<Item = &'a str>) -> Info {
                     _ => None,
                 }
             }
+            "lowerbound" => info.bound = Some(Bound::Lower),
+            "upperbound" => info.bound = Some(Bound::Upper),
             // pv is always the last field: everything after it is a move
             "pv" => {
                 info.pv = tokens.by_ref().map(str::to_string).collect();

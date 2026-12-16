@@ -1,4 +1,4 @@
-use chess_review::uci::{Info, Score, UciEvent, parse_line};
+use chess_review::uci::{Bound, Info, Score, UciEvent, parse_line};
 
 fn moves(list: &[&str]) -> Vec<String> {
     list.iter().map(|m| m.to_string()).collect()
@@ -30,4 +30,25 @@ fn parses_a_mate_score_for_the_side_being_mated() {
         panic!("expected an info event, got {event:?}");
     };
     assert_eq!(info.score, Some(Score::Mate(-2)));
+}
+
+#[test]
+fn reads_the_line_number_of_a_multipv_info() {
+    let event = parse_line("info depth 9 multipv 2 score cp -15 pv d2d4");
+
+    let UciEvent::Info(info) = event else {
+        panic!("expected an info event, got {event:?}");
+    };
+    assert_eq!(info.multipv, 2);
+}
+
+#[test]
+fn marks_a_lowerbound_score_as_not_exact() {
+    let event = parse_line("info depth 8 multipv 1 score cp 40 lowerbound nodes 10 pv e2e4");
+
+    let UciEvent::Info(info) = event else {
+        panic!("expected an info event, got {event:?}");
+    };
+    assert_eq!(info.score, Some(Score::Centipawns(40)));
+    assert_eq!(info.bound, Some(Bound::Lower));
 }
