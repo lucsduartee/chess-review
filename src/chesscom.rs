@@ -133,10 +133,16 @@ impl GameSummary {
 
     /// How the game ended for `side`.
     pub fn outcome(&self, side: Color) -> Outcome {
-        match (self.result(), side) {
-            ("1-0", Color::White) | ("0-1", Color::Black) => Outcome::Win,
-            ("1-0", _) | ("0-1", _) => Outcome::Loss,
-            _ => Outcome::Draw,
+        let (own, other) = match side {
+            Color::White => (&self.white, &self.black),
+            Color::Black => (&self.black, &self.white),
+        };
+        if own.result == "win" {
+            Outcome::Win
+        } else if other.result == "win" {
+            Outcome::Loss
+        } else {
+            Outcome::Draw
         }
     }
 }
