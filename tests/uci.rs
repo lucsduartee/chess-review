@@ -21,3 +21,13 @@ fn parses_an_info_line_with_a_centipawn_score() {
         })
     );
 }
+
+#[test]
+fn parses_a_mate_score_for_the_side_being_mated() {
+    let event = parse_line("info depth 5 multipv 1 score mate -2 pv h7h6 a1a8");
+
+    let UciEvent::Info(info) = event else {
+        panic!("expected an info event, got {event:?}");
+    };
+    assert_eq!(info.score, Some(Score::Mate(-2)));
+}

@@ -50,6 +50,7 @@ fn parse_info<'a>(mut tokens: impl Iterator<Item = &'a str>) -> Info {
             "score" => {
                 info.score = match (tokens.next(), tokens.next().and_then(|v| v.parse().ok())) {
                     (Some("cp"), Some(value)) => Some(Score::Centipawns(value)),
+                    (Some("mate"), Some(value)) => Some(Score::Mate(value)),
                     _ => None,
                 }
             }
