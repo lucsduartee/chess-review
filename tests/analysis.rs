@@ -314,3 +314,21 @@ fn letting_a_winning_chance_go_after_the_opponents_error_is_a_miss() {
     assert_eq!(after_error(White, Score::Cp(200), Score::Cp(-100), true), Blunder);
     assert_eq!(after_error(White, Score::Cp(300), Score::Cp(250), true), Good);
 }
+
+#[test]
+fn each_class_has_a_symbol_a_name_and_an_error_severity() {
+    use analysis::MoveClass::*;
+    let table = [
+        (Great, "!", "Ótimo", None),
+        (Best, "★", "Melhor", None),
+        (Excellent, "✓✓", "Excelente", None),
+        (Good, "✓", "Bom", None),
+        (Inaccuracy, "?!", "Imprecisão", Some(Judgment::Inaccuracy)),
+        (Mistake, "?", "Erro", Some(Judgment::Mistake)),
+        (Blunder, "??", "Erro grave", Some(Judgment::Blunder)),
+        (Miss, "✕", "Oportunidade perdida", Some(Judgment::Mistake)),
+    ];
+    for (class, symbol, name, judgment) in table {
+        assert_eq!((class.symbol(), class.name(), class.judgment()), (symbol, name, judgment));
+    }
+}

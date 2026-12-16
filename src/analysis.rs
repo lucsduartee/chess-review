@@ -97,6 +97,45 @@ pub enum MoveClass {
     Miss,
 }
 
+impl MoveClass {
+    /// Our own marks, not Chess.com's icons.
+    pub fn symbol(self) -> &'static str {
+        match self {
+            MoveClass::Great => "!",
+            MoveClass::Best => "★",
+            MoveClass::Excellent => "✓✓",
+            MoveClass::Good => "✓",
+            MoveClass::Inaccuracy => "?!",
+            MoveClass::Mistake => "?",
+            MoveClass::Blunder => "??",
+            MoveClass::Miss => "✕",
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            MoveClass::Great => "Ótimo",
+            MoveClass::Best => "Melhor",
+            MoveClass::Excellent => "Excelente",
+            MoveClass::Good => "Bom",
+            MoveClass::Inaccuracy => "Imprecisão",
+            MoveClass::Mistake => "Erro",
+            MoveClass::Blunder => "Erro grave",
+            MoveClass::Miss => "Oportunidade perdida",
+        }
+    }
+
+    /// How bad the move was, for the error classes. A Miss loses at least a Mistake's worth.
+    pub fn judgment(self) -> Option<Judgment> {
+        match self {
+            MoveClass::Inaccuracy => Some(Judgment::Inaccuracy),
+            MoveClass::Mistake | MoveClass::Miss => Some(Judgment::Mistake),
+            MoveClass::Blunder => Some(Judgment::Blunder),
+            MoveClass::Great | MoveClass::Best | MoveClass::Excellent | MoveClass::Good => None,
+        }
+    }
+}
+
 /// What the engine said about a move: the parent position's lines and the score after it,
 /// all from White's point of view.
 #[derive(Clone, Copy, Debug)]
