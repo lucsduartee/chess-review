@@ -2,7 +2,7 @@
 
 use chess_review::engine::{Engine, EngineError};
 use chess_review::uci::Score;
-use futures::future::select;
+use futures::future::{Either, select};
 use futures::pin_mut;
 use wasm_bindgen_futures::JsFuture;
 use wasm_bindgen_test::*;
@@ -71,4 +71,22 @@ async fn a_checkmated_position_is_evaluated_as_mate_in_zero() {
     assert_eq!(analysis.best_move, None);
     assert_eq!(analysis.lines.len(), 1);
     assert_eq!(analysis.lines[0].score, Score::Mate(0));
+}
+
+#[wasm_bindgen_test]
+async fn an_empty_search_is_rejected() {
+    let mut engine = spawn_engine().await;
+
+    for (depth, lines) in [(10, 0), (0, 1)] {
+        let analysis = engine.analyse(MATE_IN_ONE, depth, lines);
+        let give_up = sleep(5_000);
+        pin_mut!(analysis, give_up);
+        match select(analysis, give_up).await {
+            Either::Left((result, _)) => assert!(
+                matches!(result, Err(EngineError::InvalidSearch)),
+                "depth {depth}, lines {lines}: expected InvalidSearch, got {result:?}"
+            ),
+            Either::Right(_) => panic!("depth {depth}, lines {lines}: search never returned"),
+        }
+    }
 }

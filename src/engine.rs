@@ -22,6 +22,8 @@ pub enum EngineError {
     Closed,
     /// The FEN carries control characters, which could inject UCI commands.
     InvalidFen,
+    /// `depth` or `lines` is zero: `go depth 0` would never end and `MultiPV 0` asks for nothing.
+    InvalidSearch,
 }
 
 /// One of the engine's best lines (MultiPV), with an exact score.
@@ -106,6 +108,9 @@ impl Engine {
     ) -> Result<Analysis, EngineError> {
         if fen.chars().any(char::is_control) {
             return Err(EngineError::InvalidFen);
+        }
+        if depth == 0 || lines == 0 {
+            return Err(EngineError::InvalidSearch);
         }
         // The worker runs `isready` and `position` even mid-search, so a search left running
         // would answer this analysis. Stop it and drain its output first.
