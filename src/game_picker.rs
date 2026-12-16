@@ -226,6 +226,7 @@ pub fn GamePicker(#[prop(into)] api_base: String) -> impl IntoView {
                     view! {
                         <div class="opened-game">
                             <h2>{title}</h2>
+                            <crate::review::GameReview tree=(*tree).clone() />
                             <button
                                 class="analyse"
                                 disabled=running

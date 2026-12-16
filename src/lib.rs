@@ -9,6 +9,7 @@ pub mod game_picker;
 pub mod http;
 pub mod move_tree;
 pub mod pgn;
+pub mod review;
 pub mod uci;
 
 #[component]
