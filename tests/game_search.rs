@@ -16,3 +16,19 @@ async fn search_lists_the_games_of_the_most_recent_month() {
 
     assert_eq!(games.len(), 15);
 }
+
+#[wasm_bindgen_test]
+async fn a_month_of_only_variants_falls_back_to_the_previous_month() {
+    let games = game_picker::search(API_BASE, "variantsonly").await.unwrap();
+
+    assert_eq!(games.len(), 1);
+    assert_eq!(games[0].pgn, "1. e4 *");
+}
+
+#[wasm_bindgen_test]
+async fn a_user_without_months_has_no_games() {
+    assert_eq!(
+        game_picker::search(API_BASE, "nomonths").await,
+        Err(SearchError::NoGames)
+    );
+}

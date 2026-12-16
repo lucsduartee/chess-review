@@ -9,6 +9,8 @@ use crate::http::{self, HttpError};
 pub enum SearchError {
     Data(ChessComError),
     Http(HttpError),
+    /// No month of the archives has a standard-chess game.
+    NoGames,
 }
 
 /// Finds the standard games of `input`'s most recent month on the API at `api_base`.
@@ -18,13 +20,17 @@ pub async fn search(api_base: &str, input: &str) -> Result<Vec<GameSummary>, Sea
         .await
         .map_err(SearchError::Http)?;
     let months = chesscom::months(&archives).map_err(SearchError::Data)?;
-    let month = http::get_text(&format!(
-        "{api_base}{}",
-        chesscom::month_path(&user, months[0])
-    ))
-    .await
-    .map_err(SearchError::Http)?;
-    chesscom::games(&month).map_err(SearchError::Data)
+    // The newest month may hold only variants: walk back to the first with standard games.
+    for month in months {
+        let json = http::get_text(&format!("{api_base}{}", chesscom::month_path(&user, month)))
+            .await
+            .map_err(SearchError::Http)?;
+        let games = chesscom::games(&json).map_err(SearchError::Data)?;
+        if !games.is_empty() {
+            return Ok(games);
+        }
+    }
+    Err(SearchError::NoGames)
 }
 
 #[component]
