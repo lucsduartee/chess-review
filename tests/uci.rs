@@ -93,3 +93,9 @@ fn reads_bestmove_none_as_no_move() {
         }
     );
 }
+
+#[test]
+fn recognizes_the_handshake_replies() {
+    assert_eq!(parse_line("uciok"), UciEvent::UciOk);
+    assert_eq!(parse_line("readyok"), UciEvent::ReadyOk);
+}

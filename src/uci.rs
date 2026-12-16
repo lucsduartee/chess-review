@@ -23,6 +23,8 @@ pub struct Info {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum UciEvent {
+    UciOk,
+    ReadyOk,
     Info(Info),
     BestMove {
         mv: Option<String>,
@@ -34,6 +36,8 @@ pub enum UciEvent {
 pub fn parse_line(line: &str) -> UciEvent {
     let mut tokens = line.split_whitespace();
     match tokens.next() {
+        Some("uciok") => UciEvent::UciOk,
+        Some("readyok") => UciEvent::ReadyOk,
         // "info string" carries free text, not search data
         Some("info") if tokens.clone().next() != Some("string") => {
             UciEvent::Info(parse_info(tokens))
