@@ -1,4 +1,4 @@
-use chess_review::move_tree::MoveTree;
+use chess_review::move_tree::{MoveError, MoveTree};
 
 #[test]
 fn a_legal_move_leads_to_the_new_position() {
@@ -10,4 +10,18 @@ fn a_legal_move_leads_to_the_new_position() {
         tree.fen(node),
         "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"
     );
+}
+
+#[test]
+fn an_illegal_move_is_an_error() {
+    let mut tree = MoveTree::new();
+
+    assert_eq!(tree.play(tree.root(), "e2e5"), Err(MoveError::Illegal));
+}
+
+#[test]
+fn a_null_move_is_illegal() {
+    let mut tree = MoveTree::new();
+
+    assert_eq!(tree.play(tree.root(), "0000"), Err(MoveError::Illegal));
 }

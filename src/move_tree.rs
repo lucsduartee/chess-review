@@ -9,7 +9,10 @@ use shakmaty::{Chess, EnPassantMode, Position};
 pub struct NodeId(usize);
 
 #[derive(Debug, PartialEq, Eq)]
-pub enum MoveError {}
+pub enum MoveError {
+    /// Well-formed UCI that is not a legal move in this position.
+    Illegal,
+}
 
 struct Node {
     position: Chess,
@@ -44,7 +47,7 @@ impl MoveTree {
         let mv = UciMove::from_ascii(uci.as_bytes())
             .unwrap()
             .to_move(position)
-            .unwrap();
+            .map_err(|_| MoveError::Illegal)?;
         let mut next = position.clone();
         next.play_unchecked(mv);
         self.nodes.push(Node { position: next });
