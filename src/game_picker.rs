@@ -4,6 +4,7 @@ use leptos::prelude::*;
 
 use crate::chesscom::{self, ChessComError, GameSummary};
 use crate::http::{self, HttpError};
+use crate::move_tree::MoveTree;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum SearchError {
@@ -53,6 +54,18 @@ pub async fn search(api_base: &str, input: &str) -> Result<Vec<GameSummary>, Sea
         }
     }
     Err(SearchError::NoGames)
+}
+
+/// The main line in SAN, numbered by move pair: `1. e4 c5 2. Nf3`.
+pub fn move_text(tree: &MoveTree) -> String {
+    let mut text = Vec::new();
+    for (ply, node) in tree.mainline().into_iter().enumerate() {
+        if ply % 2 == 0 {
+            text.push(format!("{}.", ply / 2 + 1));
+        }
+        text.push(tree.san(node).unwrap_or_default().to_string());
+    }
+    text.join(" ")
 }
 
 #[component]

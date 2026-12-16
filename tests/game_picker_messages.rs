@@ -38,3 +38,13 @@ fn each_search_error_has_a_message_for_the_user() {
         assert_eq!(error.to_string(), message, "{error:?}");
     }
 }
+
+#[test]
+fn moves_are_numbered_by_move_pair() {
+    let tree = chess_review::pgn::import("1. e4 c5 2. Nf3 *").unwrap();
+
+    assert_eq!(
+        chess_review::game_picker::move_text(&tree),
+        "1. e4 c5 2. Nf3"
+    );
+}
