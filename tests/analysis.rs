@@ -134,3 +134,13 @@ fn losing_a_forced_mate_is_judged_by_what_is_left() {
         Some(Blunder)
     );
 }
+
+#[test]
+fn other_mate_transitions_are_not_judged() {
+    // A longer mate for the same side, a mate that gets shorter, and delivering mate.
+    assert_eq!(analysis::judge(Score::Mate(3), Score::Mate(5), White), None);
+    assert_eq!(analysis::judge(Score::Mate(-3), Score::Mate(-1), White), None);
+    assert_eq!(analysis::judge(Score::Mate(1), Score::MateGiven, White), None);
+    assert_eq!(analysis::judge(Score::Cp(200), Score::MateGiven, White), None);
+    assert_eq!(analysis::judge(Score::Mate(-1), Score::Mate(0), Black), None);
+}
