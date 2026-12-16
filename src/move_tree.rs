@@ -3,7 +3,7 @@
 
 use shakmaty::fen::Fen;
 use shakmaty::uci::UciMove;
-use shakmaty::{Chess, EnPassantMode, Position};
+use shakmaty::{Chess, EnPassantMode, Move, Position};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NodeId(usize);
@@ -18,6 +18,8 @@ pub enum MoveError {
 
 struct Node {
     position: Chess,
+    /// The move that led here; `None` at the root.
+    mv: Option<Move>,
     parent: Option<NodeId>,
     children: Vec<NodeId>,
 }
@@ -37,6 +39,7 @@ impl MoveTree {
         Self {
             nodes: vec![Node {
                 position: Chess::default(),
+                mv: None,
                 parent: None,
                 children: Vec::new(),
             }],
@@ -54,11 +57,19 @@ impl MoveTree {
             .map_err(|_| MoveError::InvalidUci)?
             .to_move(position)
             .map_err(|_| MoveError::Illegal)?;
+        if let Some(&existing) = self.nodes[from.0]
+            .children
+            .iter()
+            .find(|child| self.nodes[child.0].mv.as_ref() == Some(&mv))
+        {
+            return Ok(existing);
+        }
         let mut next = position.clone();
         next.play_unchecked(mv);
         let id = NodeId(self.nodes.len());
         self.nodes.push(Node {
             position: next,
+            mv: Some(mv),
             parent: Some(from),
             children: Vec::new(),
         });

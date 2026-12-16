@@ -44,3 +44,15 @@ fn a_move_is_a_child_of_the_node_it_was_played_from() {
     assert_eq!(tree.parent(node), Some(root));
     assert_eq!(tree.parent(root), None);
 }
+
+#[test]
+fn replaying_an_existing_move_returns_its_node() {
+    let mut tree = MoveTree::new();
+    let root = tree.root();
+    let first = tree.play(root, "e2e4").unwrap();
+
+    let again = tree.play(root, "e2e4").unwrap();
+
+    assert_eq!(again, first);
+    assert_eq!(tree.children(root), &[first]);
+}
