@@ -45,9 +45,17 @@ pub async fn search(api_base: &str, input: &str) -> Result<Vec<GameSummary>, Sea
     let months = chesscom::months(&archives).map_err(SearchError::Data)?;
     // The newest month may hold only variants: walk back to the first with standard games.
     for month in months {
-        let json = http::get_text(&format!("{api_base}{}", chesscom::month_path(&user, month)))
-            .await
-            .map_err(SearchError::Http)?;
+        let json = match http::get_text(&format!(
+            "{api_base}{}",
+            chesscom::month_path(&user, month)
+        ))
+        .await
+        {
+            Ok(json) => json,
+            // The user exists (the archives answered): a month that is gone is skipped.
+            Err(HttpError::NotFound) => continue,
+            Err(err) => return Err(SearchError::Http(err)),
+        };
         let games = chesscom::games(&json).map_err(SearchError::Data)?;
         if !games.is_empty() {
             return Ok(games);

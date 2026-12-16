@@ -40,3 +40,10 @@ async fn an_unknown_user_is_not_found() {
         Err(SearchError::Http(HttpError::NotFound))
     );
 }
+
+#[wasm_bindgen_test]
+async fn a_listed_month_that_is_gone_is_skipped() {
+    let games = game_picker::search(API_BASE, "missingmonth").await.unwrap();
+
+    assert_eq!(games.len(), 1);
+}
