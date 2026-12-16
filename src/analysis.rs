@@ -76,6 +76,16 @@ fn mate_advice(prev: Score, next: Score, mover: Color) -> Option<Judgment> {
             cp if cp < -700 => Judgment::Mistake,
             _ => Judgment::Blunder,
         }),
+        // MateLost: the mover had a forced mate and no longer has one.
+        (Score::Mate(p), Score::Cp(_) | Score::Mate(_))
+            if p > 0 && !matches!(next, Score::Mate(n) if n > 0) =>
+        {
+            Some(match cp_or_zero(next) {
+                cp if cp > 999 => Judgment::Inaccuracy,
+                cp if cp > 700 => Judgment::Mistake,
+                _ => Judgment::Blunder,
+            })
+        }
         _ => None,
     }
 }

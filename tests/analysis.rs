@@ -101,3 +101,36 @@ fn allowing_a_forced_mate_is_judged_by_how_bad_the_position_already_was() {
         Some(Blunder)
     );
 }
+
+#[test]
+fn losing_a_forced_mate_is_judged_by_what_is_left() {
+    use Judgment::{Blunder, Inaccuracy, Mistake};
+    // White had mate in 3; the cut uses White's evaluation after the move.
+    let cases = [
+        (500, Blunder),
+        (700, Blunder),
+        (701, Mistake),
+        (999, Mistake),
+        (1000, Inaccuracy),
+    ];
+    for (after, judgment) in cases {
+        assert_eq!(
+            analysis::judge(Score::Mate(3), Score::Cp(after), White),
+            Some(judgment),
+            "{after}"
+        );
+    }
+    assert_eq!(
+        analysis::judge(Score::Mate(3), Score::Mate(-2), White),
+        Some(Blunder)
+    );
+    assert_eq!(
+        analysis::judge(Score::Mate(3), Score::Mate(0), White),
+        Some(Blunder)
+    );
+    // Black had mate in 3 and lets it go.
+    assert_eq!(
+        analysis::judge(Score::Mate(-3), Score::Cp(-500), Black),
+        Some(Blunder)
+    );
+}
