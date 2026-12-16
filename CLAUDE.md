@@ -12,7 +12,7 @@ Toolchain is pinned in `rust-toolchain.toml` (rustup installs it on first use). 
 - Lint: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo clippy --target wasm32-unknown-unknown --all-targets -- -D warnings`
 - Release build: `trunk build --release` (Pages build adds `--public-url /chess-review/`)
 
-CI (`.github/workflows/ci.yml`) runs all of the above on every PR. `.github/workflows/deploy.yml` deploys `main` to Pages.
+CI (`.github/workflows/ci.yml`) runs on every PR: fmt, both clippy runs, `cargo test`, `wasm-pack test --headless --chrome` and a plain `trunk build --release`. It does not build with `--public-url`; only `.github/workflows/deploy.yml` does, on every push to `main`, and deploys the result to Pages.
 
 ## Rules
 
