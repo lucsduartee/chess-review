@@ -116,3 +116,28 @@ fn games_of_other_variants_are_left_out() {
     assert_eq!(games.len(), 1);
     assert_eq!(games[0].end_time, 1);
 }
+
+fn game_with(white_result: &str, black_result: &str, pgn: &str) -> chesscom::GameSummary {
+    let json = format!(
+        r#"{{"games":[{{"rules":"chess","end_time":1,"time_class":"blitz","pgn":{pgn:?},
+        "white":{{"username":"a","rating":1,"result":"{white_result}"}},
+        "black":{{"username":"b","rating":1,"result":"{black_result}"}}}}]}}"#
+    );
+    chesscom::games(&json).unwrap().remove(0)
+}
+
+#[test]
+fn the_result_follows_the_side_that_won() {
+    assert_eq!(game_with("win", "checkmated", "").result(), "1-0");
+    assert_eq!(game_with("timeout", "win", "").result(), "0-1");
+    for draw in [
+        "agreed",
+        "repetition",
+        "stalemate",
+        "insufficient",
+        "50move",
+        "timevsinsufficient",
+    ] {
+        assert_eq!(game_with(draw, draw, "").result(), "½-½", "{draw}");
+    }
+}

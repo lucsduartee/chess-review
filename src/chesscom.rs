@@ -100,6 +100,19 @@ pub struct GameSummary {
     rules: String,
 }
 
+impl GameSummary {
+    /// The score in PGN notation; anything but a win for either side is a draw.
+    pub fn result(&self) -> &'static str {
+        if self.white.result == "win" {
+            "1-0"
+        } else if self.black.result == "win" {
+            "0-1"
+        } else {
+            "½-½"
+        }
+    }
+}
+
 #[derive(Deserialize)]
 struct MonthGames {
     games: Vec<GameSummary>,
