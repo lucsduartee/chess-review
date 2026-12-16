@@ -93,3 +93,15 @@ fn san_covers_castling_en_passant_promotion_and_check() {
     assert_eq!(sans[14], "gxh8=Q");
     assert_eq!(tree.uci(node).as_deref(), Some("g7h8q"));
 }
+
+#[test]
+fn the_main_line_follows_first_children() {
+    let mut tree = MoveTree::new();
+    let root = tree.root();
+    let e4 = tree.play(root, "e2e4").unwrap();
+    let e5 = tree.play(e4, "e7e5").unwrap();
+    tree.play(root, "d2d4").unwrap();
+    tree.play(e4, "c7c5").unwrap();
+
+    assert_eq!(tree.mainline(), vec![e4, e5]);
+}

@@ -82,6 +82,17 @@ impl MoveTree {
         Ok(id)
     }
 
+    /// The nodes after the root that follow the first child at every step.
+    pub fn mainline(&self) -> Vec<NodeId> {
+        let mut line = Vec::new();
+        let mut node = self.root();
+        while let Some(&next) = self.children(node).first() {
+            line.push(next);
+            node = next;
+        }
+        line
+    }
+
     pub fn children(&self, id: NodeId) -> &[NodeId] {
         &self.nodes[id.0].children
     }
