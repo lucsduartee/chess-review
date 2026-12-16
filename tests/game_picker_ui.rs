@@ -89,3 +89,33 @@ async fn analysing_an_opened_game_marks_the_blunder() {
 
     wait_for_text(&picker, ".opened-game .moves", "Nf6??").await;
 }
+
+#[wasm_bindgen_test]
+async fn arrow_keys_with_a_modifier_stay_with_the_browser() {
+    const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+    let picker = mount_picker();
+    search(&picker, "scholarsmate");
+    wait_for_text(&picker, "ul.games", "scholarsmate").await;
+    find(&picker, "ul.games button.game").click();
+    wait_for_text(&picker, ".opened-game .moves", "Nf6").await;
+    let board_fen = || {
+        picker
+            .query_selector("svg.board")
+            .unwrap()
+            .and_then(|board| board.get_attribute("data-fen"))
+    };
+    assert_eq!(board_fen().as_deref(), Some(START));
+
+    // ⌘← is Back in Chrome on macOS: the review must not take it.
+    let init = web_sys::KeyboardEventInit::new();
+    init.set_key("ArrowRight");
+    init.set_meta_key(true);
+    init.set_cancelable(true);
+    let event =
+        web_sys::KeyboardEvent::new_with_keyboard_event_init_dict("keydown", &init).unwrap();
+    window().dispatch_event(&event).unwrap();
+    sleep(200).await;
+
+    assert_eq!(board_fen().as_deref(), Some(START));
+    assert!(!event.default_prevented());
+}

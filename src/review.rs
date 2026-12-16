@@ -73,7 +73,7 @@ pub fn GameReview(tree: MoveTree) -> impl IntoView {
         }
     };
     let keys = window_event_listener(leptos::ev::keydown, move |event| {
-        if typing(&event) {
+        if belongs_elsewhere(&event) {
             return;
         }
         match event.key().as_str() {
@@ -255,8 +255,12 @@ pub fn GameReview(tree: MoveTree) -> impl IntoView {
     }
 }
 
-/// True when the key goes to a text field, which keeps its own arrow keys.
-fn typing(event: &web_sys::KeyboardEvent) -> bool {
+/// True when the key belongs elsewhere: a text field keeps its own arrow keys, and
+/// modified arrows are browser shortcuts (⌘← is Back in Chrome on macOS).
+fn belongs_elsewhere(event: &web_sys::KeyboardEvent) -> bool {
+    if event.alt_key() || event.ctrl_key() || event.meta_key() || event.shift_key() {
+        return true;
+    }
     event
         .target()
         .and_then(|target| target.dyn_into::<web_sys::Element>().ok())
