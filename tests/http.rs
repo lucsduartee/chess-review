@@ -21,3 +21,11 @@ async fn a_missing_file_is_not_found() {
         Err(HttpError::NotFound)
     );
 }
+
+#[wasm_bindgen_test]
+async fn an_unreachable_host_is_a_network_error() {
+    assert!(matches!(
+        http::get_text("http://127.0.0.1:1/").await,
+        Err(HttpError::Network(_))
+    ));
+}
