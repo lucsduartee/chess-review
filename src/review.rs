@@ -779,3 +779,32 @@ fn positions_needed(
         .take(depth)
         .collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 1. f3 e5 2. g4 Qh4# played off a game that has no moves.
+    fn fork_line() -> (MoveTree, Vec<NodeId>) {
+        let mut tree = MoveTree::new();
+        let mut line = Vec::new();
+        let mut at = tree.root();
+        for uci in ["f2f3", "e7e5", "g2g4", "d8h4"] {
+            at = tree.play(at, uci).unwrap();
+            line.push(at);
+        }
+        (tree, line)
+    }
+
+    #[test]
+    fn every_fork_move_and_its_ancestors_are_needed_shown_first() {
+        let (tree, line) = fork_line();
+        let root = tree.root();
+        let needed = positions_needed(&tree, line[3], &line, |node| node != root);
+        assert_eq!(needed.first(), Some(&line[3]));
+        for node in std::iter::once(root).chain(line.iter().copied()) {
+            assert!(needed.contains(&node), "{node:?} missing from {needed:?}");
+        }
+        assert_eq!(needed.len(), 5, "no position twice");
+    }
+}
