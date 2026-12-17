@@ -275,7 +275,11 @@ pub fn GamePicker(#[prop(into)] api_base: String) -> impl IntoView {
             {move || match opened.get() {
                 Some(Opened::Game { title, tree }) => {
                     let for_button = Arc::clone(&tree);
-                    let running = move || matches!(review.get(), Some(Review::Running));
+                    // Running it again on the same game at the same depth adds nothing; a
+                    // failed run can be retried, and another game starts with no review.
+                    let running = move || {
+                        matches!(review.get(), Some(Review::Running | Review::Done(_)))
+                    };
                     view! {
                         <div class="opened-game">
                             <h2>{title}</h2>
