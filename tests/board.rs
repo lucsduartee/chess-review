@@ -128,3 +128,39 @@ fn castling_names_the_rook_it_shifts() {
         None
     );
 }
+
+#[test]
+fn targets_are_the_legal_destinations_in_standard_uci() {
+    use shakmaty::fen::Fen;
+    use shakmaty::{CastlingMode, Chess};
+    let position = |fen: &str| -> Chess {
+        fen.parse::<Fen>()
+            .unwrap()
+            .into_position(CastlingMode::Standard)
+            .unwrap()
+    };
+    // Castling targets the king's square, never the rook's.
+    let castles = position("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1");
+    let king = board::targets(&castles, Square::E1);
+    assert!(
+        king.contains(&Square::G1) && king.contains(&Square::C1),
+        "{king:?}"
+    );
+    assert!(
+        !king.contains(&Square::H1) && !king.contains(&Square::A1),
+        "{king:?}"
+    );
+    // En passant lands behind the pawn it takes.
+    let en_passant = position("rnbqkbnr/ppp1pppp/8/3pP3/8/8/PPPP1PPP/RNBQKBNR w KQkq d6 0 3");
+    assert_eq!(
+        board::targets(&en_passant, Square::E5),
+        [Square::D6, Square::E6]
+    );
+    // Four promotions share one square: one target, and the click still makes a queen.
+    let promotion = position("8/P6k/8/8/8/8/8/K7 w - - 0 1");
+    assert_eq!(board::targets(&promotion, Square::A7), [Square::A8]);
+    assert_eq!(board::move_uci(&promotion, Square::A7, Square::A8), "a7a8q");
+    // No targets for an empty square or the opponent's piece.
+    assert!(board::targets(&promotion, Square::B2).is_empty());
+    assert!(board::targets(&promotion, Square::H7).is_empty());
+}
