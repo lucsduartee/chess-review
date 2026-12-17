@@ -245,3 +245,87 @@ async fn castling_slides_the_rook_too_both_ways() {
         "king back from g8 and rook back from f8"
     );
 }
+
+/// Leptos delegates `click`, so the event must bubble.
+fn click(element: &web_sys::Element) {
+    let init = web_sys::EventInit::new();
+    init.set_bubbles(true);
+    let event = web_sys::Event::new_with_event_init_dict("click", &init).unwrap();
+    element.dispatch_event(&event).unwrap();
+}
+
+fn click_square(board: &HtmlElement, square: shakmaty::Square) {
+    let rect = board
+        .query_selector(&format!("rect[data-square=\"{square}\"]"))
+        .unwrap()
+        .unwrap();
+    click(&rect);
+}
+
+fn move_list(board: &HtmlElement) -> HtmlElement {
+    board
+        .query_selector("ol.move-list")
+        .unwrap()
+        .unwrap()
+        .dyn_into()
+        .unwrap()
+}
+
+#[wasm_bindgen_test]
+async fn a_variation_keeps_the_move_list_where_it_was() {
+    use shakmaty::Position;
+    load_app_css().await;
+    let tree = chess_review::pgn::import(GAME).unwrap();
+    let board = mount_board();
+    sleep(100).await;
+    for _ in 0..30 {
+        press("ArrowRight");
+        sleep(10).await;
+    }
+    sleep(50).await;
+    let scrolled = move_list(&board).scroll_top();
+    assert!(scrolled > 0, "the list followed the game");
+
+    // Any legal move other than the game's 31st ply starts a variation.
+    let main = tree.mainline();
+    let game_move = tree.uci(main[30]).unwrap();
+    let other = tree
+        .position(main[29])
+        .legal_moves()
+        .into_iter()
+        .find(|mv| {
+            mv.to_uci(shakmaty::CastlingMode::Standard).to_string() != game_move
+                && mv.promotion().is_none()
+        })
+        .unwrap();
+    click_square(&board, other.from().unwrap());
+    sleep(20).await;
+    click_square(&board, other.to());
+    sleep(50).await;
+    assert!(
+        board
+            .query_selector("ol.move-list [aria-current]")
+            .unwrap()
+            .is_none(),
+        "a variation marks no game move"
+    );
+    assert_eq!(
+        move_list(&board).scroll_top(),
+        scrolled,
+        "the list stays put"
+    );
+}
+
+#[wasm_bindgen_test]
+async fn on_a_narrow_screen_the_move_list_sits_below_the_board() {
+    load_app_css().await;
+    let board = mount_board();
+    sleep(100).await;
+    assert!(
+        window().inner_width().unwrap().as_f64().unwrap() < 1100.0,
+        "the test runner's window is narrow"
+    );
+    let svg = board.query_selector("svg.board").unwrap().unwrap();
+    let list = move_list(&board);
+    assert!(list.get_bounding_client_rect().top() >= svg.get_bounding_client_rect().bottom());
+}

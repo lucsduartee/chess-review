@@ -394,8 +394,12 @@ pub fn GameReview(
         let Some(list) = list.get() else {
             return;
         };
-        let Some(index) = main.with_value(|main| main.iter().position(|id| *id == node)) else {
+        // The start shows the top of the list; a variation leaves it where it was.
+        if tree.with_untracked(|tree| tree.parent(node).is_none()) {
             list.set_scroll_top(0);
+            return;
+        }
+        let Some(index) = main.with_value(|main| main.iter().position(|id| *id == node)) else {
             return;
         };
         let Some(row) = list
