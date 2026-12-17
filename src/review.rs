@@ -8,7 +8,7 @@ use leptos::prelude::*;
 use shakmaty::{Color, Position, Square};
 use wasm_bindgen::JsCast;
 
-use crate::analysis::Score;
+use crate::analysis::{MoveClass, Score};
 use crate::board;
 use crate::move_tree::{MoveTree, NodeId};
 
@@ -30,7 +30,12 @@ struct Request {
 }
 
 #[component]
-pub fn GameReview(tree: MoveTree) -> impl IntoView {
+pub fn GameReview(
+    tree: MoveTree,
+    /// The class of each analysed move, empty before "Analisar".
+    #[prop(into)]
+    classes: Signal<HashMap<NodeId, MoveClass>>,
+) -> impl IntoView {
     // The game as opened: a move played at its end is a variation, not a longer main line.
     let main = StoredValue::new(tree.mainline());
     let tree = RwSignal::new(tree);
@@ -142,6 +147,24 @@ pub fn GameReview(tree: MoveTree) -> impl IntoView {
                 line.reverse();
                 board::line_text(tree, &line)
             })
+        })
+    };
+
+    // From and to squares of the move that led to the shown position.
+    let last_move =
+        move || tree.with(|tree| tree.uci(current.get()).as_deref().and_then(move_squares));
+    let badge = move || {
+        let class = classes.with(|classes| classes.get(&current.get()).copied())?;
+        let (_, to) = last_move()?;
+        let (x, y) = board::square_xy(to);
+        let (x, y) = (f32::from(x), f32::from(y));
+        Some(view! {
+            <g class=format!("badge {}", crate::game_picker::css_class(class)) data-square=to.to_string()>
+                <circle cx=x + 0.84 cy=y + 0.16 r="0.15" />
+                <text x=x + 0.84 y=y + 0.21 text-anchor="middle">
+                    {class.symbol()}
+                </text>
+            </g>
         })
     };
 
@@ -281,6 +304,7 @@ pub fn GameReview(tree: MoveTree) -> impl IntoView {
                     {coords}
                     {pieces}
                     {arrows}
+                    {badge}
                 </svg>
                 <div class="nav">
                     <button class="prev" on:click=move |_| back()>"‹"</button>
@@ -291,6 +315,11 @@ pub fn GameReview(tree: MoveTree) -> impl IntoView {
             </div>
         </div>
     }
+}
+
+/// The from and to squares of a UCI move.
+fn move_squares(uci: &str) -> Option<(Square, Square)> {
+    Some((uci.get(0..2)?.parse().ok()?, uci.get(2..4)?.parse().ok()?))
 }
 
 /// True when the key belongs elsewhere: a text field keeps its own arrow keys, and
