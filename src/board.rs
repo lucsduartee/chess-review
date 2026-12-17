@@ -59,3 +59,19 @@ pub fn captured(before: &Board, after: &Board, mover: Color) -> Option<(Square, 
         .iter()
         .find(|(square, piece)| piece.color != mover && after.piece_at(*square) != Some(*piece))
 }
+
+/// The rook that `mover`'s castling from `before` to `after` shifts (from, to); `None` for
+/// any other move, since only castling moves the king and a rook together.
+pub fn castling_rook(before: &Board, after: &Board, mover: Color) -> Option<(Square, Square)> {
+    let rook = Piece {
+        color: mover,
+        role: Role::Rook,
+    };
+    let king = Piece {
+        color: mover,
+        role: Role::King,
+    };
+    let from = (before.by_piece(rook) & !after.by_piece(rook)).single_square()?;
+    let to = (after.by_piece(rook) & !before.by_piece(rook)).single_square()?;
+    (before.by_piece(king) != after.by_piece(king)).then_some((from, to))
+}

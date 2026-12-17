@@ -63,14 +63,14 @@ pub fn GameReview(
         });
     });
 
-    // The piece that slides into the next shown position: (where it lands, where it comes from).
-    let motion = RwSignal::new(None::<(Square, Square)>);
+    // The pieces that slide into the next shown position: (where each lands, where it comes from).
+    let motion = RwSignal::new(Vec::<(Square, Square)>::new());
     // Leptos reuses the piece elements between steps: alternating the animation's name
     // restarts it even on an element that was already sliding.
     let odd_step = StoredValue::new(false);
     // The piece a capture takes: going forward it fades out, going back it fades in.
     let fade = RwSignal::new(None::<Fade>);
-    let start_slide = move |next: Option<(Square, Square)>, next_fade: Option<Fade>| {
+    let start_slide = move |next: Vec<(Square, Square)>, next_fade: Option<Fade>| {
         odd_step.update_value(|odd| *odd = !*odd);
         fade.set(next_fade);
         motion.set(next);
@@ -81,10 +81,20 @@ pub fn GameReview(
             board::captured(before.board(), tree.position(node).board(), before.turn())
         })
     };
+    // (from, to) of each piece the move at `node` shifts: castling shifts the rook too.
     let squares_of = move |node| {
-        tree.with_untracked(|tree| tree.uci(node))
-            .as_deref()
-            .and_then(move_squares)
+        tree.with_untracked(|tree| {
+            let rook = tree.parent(node).and_then(|parent| {
+                let before = tree.position(parent);
+                board::castling_rook(before.board(), tree.position(node).board(), before.turn())
+            });
+            tree.uci(node)
+                .as_deref()
+                .and_then(move_squares)
+                .into_iter()
+                .chain(rook)
+                .collect::<Vec<_>>()
+        })
     };
     let back = move || {
         let node = current.get_untracked();
@@ -100,7 +110,10 @@ pub fn GameReview(
             tree.with_untracked(|tree| tree.children(current.get_untracked()).first().copied());
         if let Some(next) = next {
             start_slide(
-                squares_of(next).map(|(from, to)| (to, from)),
+                squares_of(next)
+                    .into_iter()
+                    .map(|(from, to)| (to, from))
+                    .collect(),
                 taken_by(next).map(|(at, piece)| Fade::Out(at, piece)),
             );
             selected.set(None);
@@ -130,7 +143,7 @@ pub fn GameReview(
             Some(from) if from != square && !own_piece => {
                 selected.set(None);
                 // Only ←/→ slide a piece; updating the tree redraws the pieces even when the move is illegal.
-                motion.set(None);
+                motion.set(Vec::new());
                 fade.set(None);
                 let uci =
                     tree.with_untracked(|tree| board::move_uci(tree.position(node), from, square));
@@ -259,7 +272,7 @@ pub fn GameReview(
     let pieces =
         move || {
             tree.with(|tree| {
-                let landing = motion.get_untracked().map(|(at, _)| at);
+                let slides = motion.get_untracked();
                 let parity = if odd_step.get_value() { "odd" } else { "even" };
                 let (ghost, appearing) = match fade.get_untracked() {
                     Some(Fade::Out(at, piece)) => (Some((at, piece)), None),
@@ -268,7 +281,7 @@ pub fn GameReview(
                 };
                 let mut placed: Vec<_> = tree.position(current.get()).board().iter().collect();
                 // SVG paints in document order: the sliding piece goes last, over the others.
-                placed.sort_by_key(|(square, _)| Some(*square) == landing);
+                placed.sort_by_key(|(square, _)| slides.iter().any(|(at, _)| at == square));
                 // The taken piece is drawn first, under the piece that took it.
                 let ghost = ghost.map(|(square, piece)| (square, piece, "captured"));
                 ghost
@@ -284,12 +297,11 @@ pub fn GameReview(
                         Color::Black => "piece black",
                     };
                     // The sliding piece starts at its origin, offset in board squares.
-                    let slide =
-                        motion
-                            .get_untracked()
-                            .filter(|(at, _)| *at == square && state != "captured")
+                    let slide = slides
+                            .iter()
+                            .find(|(at, _)| *at == square && state != "captured")
                             .map(|(_, from)| {
-                                let (fx, fy) = board::square_xy(from);
+                                let (fx, fy) = board::square_xy(*from);
                                 (i16::from(fx) - i16::from(x), i16::from(fy) - i16::from(y))
                             });
                     let class = match (slide.is_some(), state) {
