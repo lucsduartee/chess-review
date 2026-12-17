@@ -85,6 +85,8 @@ async fn open_game(picker: &HtmlElement, user: &str, index: u32) {
         .dyn_into::<HtmlElement>()
         .unwrap()
         .click();
+    // Leptos redraws on the next tick: until then the previous game is still on screen.
+    sleep(100).await;
     wait_until("the opened game", || {
         picker
             .query_selector(".opened-game button.analyse")
