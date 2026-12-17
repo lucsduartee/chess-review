@@ -2,7 +2,7 @@
 
 use crate::analysis::Score;
 use crate::move_tree::{MoveTree, NodeId};
-use shakmaty::{Chess, Color, Piece, Position, Rank, Role, Square};
+use shakmaty::{Board, Chess, Color, Piece, Position, Rank, Role, Square};
 
 /// Column and row of `square` on an 8×8 grid seen from White: a8 is (0, 0), h1 is (7, 7).
 pub fn square_xy(square: Square) -> (u8, u8) {
@@ -50,4 +50,12 @@ pub fn line_text(tree: &MoveTree, line: &[NodeId]) -> String {
         text.push(tree.san(node).unwrap_or_default().to_string());
     }
     text.join(" ")
+}
+
+/// The opponent's piece that `mover`'s move from `before` to `after` took, and where it stood
+/// (for en passant, beside the landing square).
+pub fn captured(before: &Board, after: &Board, mover: Color) -> Option<(Square, Piece)> {
+    before
+        .iter()
+        .find(|(square, piece)| piece.color != mover && after.piece_at(*square) != Some(*piece))
 }
