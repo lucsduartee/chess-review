@@ -320,7 +320,11 @@ async fn analysing_a_game_draws_its_chart() {
     input
         .dispatch_event(&web_sys::Event::new("input").unwrap())
         .unwrap();
-    click(&find(&picker, "button.search"));
+    // A real click: the search button submits its form, which a synthetic event does not.
+    find(&picker, "button.search")
+        .dyn_into::<HtmlElement>()
+        .unwrap()
+        .click();
     let mut game = None;
     for _ in 0..400 {
         game = picker.query_selector("ul.games button.game").unwrap();
@@ -329,9 +333,15 @@ async fn analysing_a_game_draws_its_chart() {
         }
         sleep(50).await;
     }
-    click(&game.expect("the scholar's mate game"));
+    game.expect("the scholar's mate game")
+        .dyn_into::<HtmlElement>()
+        .unwrap()
+        .click();
     sleep(100).await;
-    click(&find(&picker, ".opened-game button.analyse"));
+    find(&picker, ".opened-game button.analyse")
+        .dyn_into::<HtmlElement>()
+        .unwrap()
+        .click();
     // 1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6?? 4. Qxf7#: root and seven plies.
     for _ in 0..1200 {
         if points(&picker).len() == 8 {
