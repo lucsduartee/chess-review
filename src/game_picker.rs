@@ -277,7 +277,7 @@ pub fn GamePicker(#[prop(into)] api_base: String) -> impl IntoView {
                     let for_button = Arc::clone(&tree);
                     // Running it again on the same game at the same depth adds nothing; a
                     // failed run can be retried, and another game starts with no review.
-                    let running = move || {
+                    let nothing_to_run = move || {
                         matches!(review.get(), Some(Review::Running | Review::Done(_)))
                     };
                     view! {
@@ -303,7 +303,7 @@ pub fn GamePicker(#[prop(into)] api_base: String) -> impl IntoView {
                             />
                             <button
                                 class="analyse"
-                                disabled=running
+                                disabled=nothing_to_run
                                 on:click=move |_| analyse(Arc::clone(&for_button))
                             >
                                 "Analisar"
