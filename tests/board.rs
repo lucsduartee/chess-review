@@ -57,3 +57,42 @@ fn a_line_is_numbered_from_its_first_move() {
     assert_eq!(board::line_text(&tree, &main[1..]), "1... e5 2. Qh5 Nc6");
     assert_eq!(board::line_text(&tree, &[]), "");
 }
+
+#[test]
+fn a_capture_names_the_piece_taken_and_its_square() {
+    use shakmaty::fen::Fen;
+    use shakmaty::{CastlingMode, Chess, Color, Piece, Position, Role};
+    let board = |fen: &str| {
+        let position: Chess = fen
+            .parse::<Fen>()
+            .unwrap()
+            .into_position(CastlingMode::Standard)
+            .unwrap();
+        position.board().clone()
+    };
+    let black_pawn = Piece {
+        color: Color::Black,
+        role: Role::Pawn,
+    };
+    // 1. e4 d5 2. exd5
+    let before = board("rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2");
+    let after = board("rnbqkbnr/ppp1pppp/8/3P4/8/8/PPPP1PPP/RNBQKBNR b KQkq - 0 2");
+    assert_eq!(
+        board::captured(&before, &after, Color::White),
+        Some((Square::D5, black_pawn))
+    );
+    // En passant: exd6 takes the pawn on d5, not on d6.
+    let before = board("rnbqkbnr/ppp1pppp/8/3pP3/8/8/PPPP1PPP/RNBQKBNR w KQkq d6 0 3");
+    let after = board("rnbqkbnr/ppp1pppp/3P4/8/8/8/PPPP1PPP/RNBQKBNR b KQkq - 0 3");
+    assert_eq!(
+        board::captured(&before, &after, Color::White),
+        Some((Square::D5, black_pawn))
+    );
+    // A quiet move and castling take nothing.
+    let start = board("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+    let e4 = board("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1");
+    assert_eq!(board::captured(&start, &e4, Color::White), None);
+    let before = board("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1");
+    let after = board("r3k2r/8/8/8/8/8/8/R4RK1 b kq - 1 1");
+    assert_eq!(board::captured(&before, &after, Color::White), None);
+}
