@@ -124,14 +124,13 @@ pub fn GameReview(
     };
     let forward = move || {
         let node = current.get_untracked();
-        let leaf = in_fork
-            .get_untracked()
-            .then(|| fork.with_untracked(|fork| fork.last().copied()))
-            .flatten();
-        let next = tree.with_untracked(|tree| match leaf {
-            Some(leaf) => next_toward(tree, node, leaf),
-            None => tree.children(node).first().copied(),
-        });
+        // The fork while in it, else the game: never a branch left behind.
+        let leaf = if in_fork.get_untracked() {
+            fork.with_untracked(|fork| fork.last().copied())
+        } else {
+            main.with_value(|main| main.last().copied())
+        };
+        let next = leaf.and_then(|leaf| tree.with_untracked(|tree| next_toward(tree, node, leaf)));
         if let Some(next) = next {
             advance(next);
         }
@@ -164,13 +163,26 @@ pub fn GameReview(
             in_fork.set(false);
             return;
         }
-        fork.update(|fork| match fork.iter().position(|id| *id == from) {
-            Some(at) if fork.get(at + 1) == Some(&next) => {}
-            Some(at) => {
-                fork.truncate(at + 1);
+        let branch = fork.with_untracked(|fork| {
+            fork.first()
+                .and_then(|first| tree.with_untracked(|tree| tree.parent(*first)))
+        });
+        fork.update(|fork| {
+            // How many fork moves stay: up to `from`, none when `from` is the branch point
+            // (or any other position of the game).
+            let kept = match fork.iter().position(|id| *id == from) {
+                Some(at) => at + 1,
+                None if branch == Some(from) => 0,
+                None => {
+                    *fork = vec![next];
+                    return;
+                }
+            };
+            // Replaying the fork's own next move keeps the rest of it.
+            if fork.get(kept) != Some(&next) {
+                fork.truncate(kept);
                 fork.push(next);
             }
-            None => *fork = vec![next],
         });
         in_fork.set(true);
     };
