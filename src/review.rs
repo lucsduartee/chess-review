@@ -110,11 +110,12 @@ pub fn GameReview(
         match selected.get_untracked() {
             Some(from) if from != square && !own_piece => {
                 selected.set(None);
+                // Only ←/→ slide a piece; updating the tree redraws the pieces even when the move is illegal.
+                motion.set(None);
                 let uci =
                     tree.with_untracked(|tree| board::move_uci(tree.position(node), from, square));
                 // An illegal move leaves the tree and the position as they were.
                 if let Some(Ok(next)) = tree.try_update(|tree| tree.play(node, &uci)) {
-                    motion.set(None);
                     current.set(next);
                 }
             }
