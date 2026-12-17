@@ -122,6 +122,8 @@
       }
       /* a peça do último lance desliza da origem até a casa: --dx/--dy em casas do tabuleiro */
       /* dois nomes iguais alternados a cada passo: trocar o nome reinicia a animação num elemento reaproveitado */
+      /* destinos legais da peça selecionada; o clique atravessa até a casa */
+      .target { fill: rgba(31, 42, 51, 0.4); pointer-events: none; }
       .piece.moving { animation: slide-even 0.18s ease-out; }
       .piece.moving.odd { animation-name: slide-odd; }
       @keyframes slide-even { from { transform: translate(var(--dx), var(--dy)); } }

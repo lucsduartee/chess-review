@@ -105,19 +105,23 @@ pub fn GameReview(
             current.set(parent);
         }
     };
+    // Playing a move, by → or by clicks, slides its pieces from `from` to `to`.
+    let advance = move |next: NodeId| {
+        start_slide(
+            squares_of(next)
+                .into_iter()
+                .map(|(from, to)| (to, from))
+                .collect(),
+            taken_by(next).map(|(at, piece)| Fade::Out(at, piece)),
+        );
+        selected.set(None);
+        current.set(next);
+    };
     let forward = move || {
         let next =
             tree.with_untracked(|tree| tree.children(current.get_untracked()).first().copied());
         if let Some(next) = next {
-            start_slide(
-                squares_of(next)
-                    .into_iter()
-                    .map(|(from, to)| (to, from))
-                    .collect(),
-                taken_by(next).map(|(at, piece)| Fade::Out(at, piece)),
-            );
-            selected.set(None);
-            current.set(next);
+            advance(next);
         }
     };
     // A click on the move list jumps there: no slide, nothing selected.
@@ -146,17 +150,19 @@ pub fn GameReview(
             let position = tree.position(node);
             position.board().color_at(square) == Some(position.turn())
         });
+        let is_target = |from| {
+            tree.with_untracked(|tree| board::targets(tree.position(node), from).contains(&square))
+        };
         match selected.get_untracked() {
-            Some(from) if from != square && !own_piece => {
-                selected.set(None);
-                // Only ←/→ slide a piece; updating the tree redraws the pieces even when the move is illegal.
+            // Only a legal target plays: any other square never reaches the tree.
+            Some(from) if is_target(from) => {
+                // Updating the tree redraws the pieces before `advance` starts the slide.
                 motion.set(Vec::new());
                 fade.set(None);
                 let uci =
                     tree.with_untracked(|tree| board::move_uci(tree.position(node), from, square));
-                // An illegal move leaves the tree and the position as they were.
                 if let Some(Ok(next)) = tree.try_update(|tree| tree.play(node, &uci)) {
-                    current.set(next);
+                    advance(next);
                 }
             }
             Some(from) if from == square => selected.set(None),
@@ -327,6 +333,27 @@ pub fn GameReview(
                 .collect_view()
             })
         };
+    // A dot on each legal target of the selected piece.
+    let target_dots = move || {
+        selected
+            .get()
+            .map(|from| tree.with(|tree| board::targets(tree.position(current.get()), from)))
+            .unwrap_or_default()
+            .into_iter()
+            .map(|square| {
+                let (x, y) = board::square_xy(square);
+                view! {
+                    <circle
+                        class="target"
+                        data-square=square.to_string()
+                        cx=f32::from(x) + 0.5
+                        cy=f32::from(y) + 0.5
+                        r="0.16"
+                    />
+                }
+            })
+            .collect_view()
+    };
     let arrows = move || {
         shown()
             .map(|eval| eval.arrows)
@@ -454,6 +481,7 @@ pub fn GameReview(
                     {squares}
                     {coords}
                     {pieces}
+                    {target_dots}
                     {arrows}
                     {badge}
                 </svg>
