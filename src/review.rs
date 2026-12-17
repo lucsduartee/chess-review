@@ -181,11 +181,14 @@ pub fn GameReview(
                     width="1"
                     height="1"
                     class=move || {
-                        match (selected.get() == Some(square), light) {
+                        let base = match (selected.get() == Some(square), light) {
                             (true, _) => "square selected",
                             (false, true) => "square light",
                             (false, false) => "square dark",
-                        }
+                        };
+                        let moved = last_move()
+                            .is_some_and(|(from, to)| square == from || square == to);
+                        if moved { format!("{base} last-move") } else { base.to_string() }
                     }
                     on:click=move |_| click_square(square)
                 />
