@@ -65,6 +65,13 @@ pub fn GameReview(
 
     // The piece that slides into the next shown position: (where it lands, where it comes from).
     let motion = RwSignal::new(None::<(Square, Square)>);
+    // Leptos reuses the piece elements between steps: alternating the animation's name
+    // restarts it even on an element that was already sliding.
+    let odd_step = StoredValue::new(false);
+    let start_slide = move |next: Option<(Square, Square)>| {
+        odd_step.update_value(|odd| *odd = !*odd);
+        motion.set(next);
+    };
     let squares_of = move |node| {
         tree.with_untracked(|tree| tree.uci(node))
             .as_deref()
@@ -74,7 +81,7 @@ pub fn GameReview(
         let node = current.get_untracked();
         if let Some(parent) = tree.with_untracked(|tree| tree.parent(node)) {
             // Taking a move back slides its piece from `to` home to `from`.
-            motion.set(squares_of(node));
+            start_slide(squares_of(node));
             selected.set(None);
             current.set(parent);
         }
@@ -83,7 +90,7 @@ pub fn GameReview(
         let next =
             tree.with_untracked(|tree| tree.children(current.get_untracked()).first().copied());
         if let Some(next) = next {
-            motion.set(squares_of(next).map(|(from, to)| (to, from)));
+            start_slide(squares_of(next).map(|(from, to)| (to, from)));
             selected.set(None);
             current.set(next);
         }
@@ -257,7 +264,8 @@ pub fn GameReview(
                                 (i16::from(fx) - i16::from(x), i16::from(fy) - i16::from(y))
                             });
                     let class = if slide.is_some() {
-                        format!("{color} moving")
+                        let parity = if odd_step.get_value() { "odd" } else { "even" };
+                        format!("{color} moving {parity}")
                     } else {
                         color.to_string()
                     };

@@ -1,0 +1,134 @@
+#![cfg(target_arch = "wasm32")]
+
+use std::cell::Cell;
+use std::collections::HashMap;
+use std::rc::Rc;
+
+use chess_review::review::GameReview;
+use leptos::prelude::*;
+use wasm_bindgen::JsCast;
+use wasm_bindgen::closure::Closure;
+use wasm_bindgen_futures::JsFuture;
+use wasm_bindgen_test::*;
+use web_sys::HtmlElement;
+
+wasm_bindgen_test_configure!(run_in_browser);
+
+const GAME: &str = include_str!("fixtures/chesscom-game.pgn");
+
+async fn sleep(ms: i32) {
+    let promise = js_sys::Promise::new(&mut |resolve, _| {
+        web_sys::window()
+            .unwrap()
+            .set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, ms)
+            .unwrap();
+    });
+    JsFuture::from(promise).await.unwrap();
+}
+
+/// The app's real stylesheet: the runner serves the crate root, so `index.html` is fetchable.
+async fn load_app_css() {
+    if document()
+        .query_selector("style[data-app]")
+        .unwrap()
+        .is_some()
+    {
+        return;
+    }
+    let response: web_sys::Response = JsFuture::from(window().fetch_with_str("index.html"))
+        .await
+        .unwrap()
+        .dyn_into()
+        .unwrap();
+    let html = JsFuture::from(response.text().unwrap())
+        .await
+        .unwrap()
+        .as_string()
+        .unwrap();
+    let css = html
+        .split("<style>")
+        .nth(1)
+        .unwrap()
+        .split("</style>")
+        .next()
+        .unwrap();
+    let style = document().create_element("style").unwrap();
+    style.set_attribute("data-app", "").unwrap();
+    style.set_text_content(Some(css));
+    document().head().unwrap().append_child(&style).unwrap();
+}
+
+/// Tests share one page, so each mounts its own board in its own container.
+fn mount_board() -> HtmlElement {
+    let tree = chess_review::pgn::import(GAME).unwrap();
+    let container: HtmlElement = document()
+        .create_element("div")
+        .unwrap()
+        .dyn_into()
+        .unwrap();
+    document().body().unwrap().append_child(&container).unwrap();
+    leptos::mount::mount_to(container.clone(), move || {
+        view! { <GameReview tree=tree classes=Signal::derive(HashMap::new) /> }
+    })
+    .forget();
+    container
+}
+
+/// Counts the CSS animations that start inside `container`.
+fn count_animation_starts(container: &HtmlElement) -> Rc<Cell<u32>> {
+    let starts = Rc::new(Cell::new(0));
+    let counter = Rc::clone(&starts);
+    let listener = Closure::<dyn FnMut()>::new(move || counter.set(counter.get() + 1));
+    container
+        .add_event_listener_with_callback("animationstart", listener.as_ref().unchecked_ref())
+        .unwrap();
+    listener.forget();
+    starts
+}
+
+/// Waits up to 300 ms for one more animation to start than `before`.
+async fn slid(starts: &Cell<u32>, before: u32) -> bool {
+    for _ in 0..30 {
+        if starts.get() > before {
+            return true;
+        }
+        sleep(10).await;
+    }
+    false
+}
+
+fn press(key: &str) {
+    let init = web_sys::KeyboardEventInit::new();
+    init.set_key(key);
+    init.set_cancelable(true);
+    let event =
+        web_sys::KeyboardEvent::new_with_keyboard_event_init_dict("keydown", &init).unwrap();
+    window().dispatch_event(&event).unwrap();
+}
+
+#[wasm_bindgen_test]
+async fn every_step_slides_a_piece_both_ways() {
+    let plies = chess_review::pgn::import(GAME).unwrap().mainline().len() - 1;
+    load_app_css().await;
+    let board = mount_board();
+    sleep(100).await;
+    let starts = count_animation_starts(&board);
+
+    let mut still = Vec::new();
+    for ply in 1..=plies {
+        let before = starts.get();
+        press("ArrowRight");
+        if !slid(&starts, before).await {
+            still.push(format!("forward to ply {ply}"));
+        }
+    }
+    for ply in (0..plies).rev() {
+        let before = starts.get();
+        press("ArrowLeft");
+        if !slid(&starts, before).await {
+            still.push(format!("back to ply {ply}"));
+        }
+    }
+
+    assert!(still.is_empty(), "no slide on {still:?}");
+}
