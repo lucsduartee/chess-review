@@ -416,28 +416,22 @@ pub fn GameReview(
             .collect_view()
     };
     let arrows = move || {
-        shown()
-            .and_then(|eval| eval.best_move)
-            .into_iter()
-            .enumerate()
-            .filter_map(|(rank, uci)| {
-                let from: Square = uci.get(0..2)?.parse().ok()?;
-                let to: Square = uci.get(2..4)?.parse().ok()?;
-                let ((x1, y1), (x2, y2)) = (board::square_xy(from), board::square_xy(to));
-                let class = if rank == 0 { "arrow best" } else { "arrow" };
-                Some(view! {
-                    <line
-                        class=class
-                        data-uci=uci
-                        x1=f32::from(x1) + 0.5
-                        y1=f32::from(y1) + 0.5
-                        x2=f32::from(x2) + 0.5
-                        y2=f32::from(y2) + 0.5
-                        marker-end="url(#arrowhead)"
-                    />
-                })
+        shown().and_then(|eval| eval.best_move).and_then(|uci| {
+            let from: Square = uci.get(0..2)?.parse().ok()?;
+            let to: Square = uci.get(2..4)?.parse().ok()?;
+            let ((x1, y1), (x2, y2)) = (board::square_xy(from), board::square_xy(to));
+            Some(view! {
+                <line
+                    class="arrow best"
+                    data-uci=uci
+                    x1=f32::from(x1) + 0.5
+                    y1=f32::from(y1) + 0.5
+                    x2=f32::from(x2) + 0.5
+                    y2=f32::from(y2) + 0.5
+                    marker-end="url(#arrowhead)"
+                />
             })
-            .collect_view()
+        })
     };
 
     // The game's moves, one row per ply; the shown one is marked and kept in view.
@@ -677,33 +671,41 @@ fn spawn_evaluator(
                 batch = newer;
             }
             for request in batch {
+                // Already evaluated by an earlier request: a second search could disagree.
+                if evals.try_with_untracked(|cached| cached.contains_key(&request.node))
+                    != Some(false)
+                {
+                    continue;
+                }
                 if engine.is_none() {
                     // A relative URL resolves against the document base (`/chess-review/` on Pages).
                     engine = crate::engine::Engine::spawn(ENGINE_URL, ENGINE_TIMEOUT_MS)
                         .await
                         .ok();
                 }
+                // A failure gives up the rest of the request: the next one may be newer.
                 let Some(running) = engine.as_mut() else {
                     let _ = engine_failed.try_set(true);
-                    continue;
+                    break;
                 };
                 let Ok(analysis) = running.analyse(&request.fen, DEPTH, LINES).await else {
                     // A failed engine is dropped, which terminates its worker; the next request respawns it.
                     engine = None;
                     let _ = engine_failed.try_set(true);
-                    continue;
+                    break;
                 };
-                let mut lines = analysis
+                let mut scores = analysis
                     .lines
                     .iter()
-                    .map(|line| (Score::from_engine(line.score.clone(), request.turn), line));
-                let Some((score, best)) = lines.next() else {
+                    .map(|line| Score::from_engine(line.score.clone(), request.turn));
+                let Some(score) = scores.next() else {
                     continue;
                 };
                 let eval = Eval {
                     score,
-                    second: lines.next().map(|(score, _)| score),
-                    best_move: best.pv.first().cloned(),
+                    second: scores.next(),
+                    // Stockfish's `bestmove`, as "Analisar" uses it.
+                    best_move: analysis.best_move.clone(),
                 };
                 let _ = engine_failed.try_set(false);
                 // The component is gone: stop, dropping the engine.
