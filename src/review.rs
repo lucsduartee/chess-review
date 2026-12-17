@@ -665,12 +665,17 @@ fn spawn_evaluator(
 
     leptos::task::spawn_local(async move {
         let mut engine = None;
-        while let Some(mut batch) = inbox.next().await {
-            // Only the newest request matters: skip the ones navigated past.
-            while let Ok(newer) = inbox.try_recv() {
-                batch = newer;
-            }
-            for request in batch {
+        while let Some(batch) = inbox.next().await {
+            let mut batch = std::collections::VecDeque::from(batch);
+            loop {
+                // Only the newest request matters: drop the rest of one navigated past, even
+                // halfway through it.
+                while let Ok(newer) = inbox.try_recv() {
+                    batch = newer.into();
+                }
+                let Some(request) = batch.pop_front() else {
+                    break;
+                };
                 // Already evaluated by an earlier request: a second search could disagree.
                 if evals.try_with_untracked(|cached| cached.contains_key(&request.node))
                     != Some(false)
