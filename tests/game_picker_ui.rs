@@ -258,22 +258,69 @@ async fn the_moved_piece_slides_from_its_origin_both_ways() {
     );
 }
 
+/// The app's real stylesheet: the runner serves the crate root, so `index.html` is fetchable.
+async fn load_app_css() {
+    if document()
+        .query_selector("style[data-app]")
+        .unwrap()
+        .is_some()
+    {
+        return;
+    }
+    let response: web_sys::Response = JsFuture::from(window().fetch_with_str("index.html"))
+        .await
+        .unwrap()
+        .dyn_into()
+        .unwrap();
+    let html = JsFuture::from(response.text().unwrap())
+        .await
+        .unwrap()
+        .as_string()
+        .unwrap();
+    let css = html
+        .split("<style>")
+        .nth(1)
+        .unwrap()
+        .split("</style>")
+        .next()
+        .unwrap();
+    let style = document().create_element("style").unwrap();
+    style.set_attribute("data-app", "").unwrap();
+    style.set_text_content(Some(css));
+    document().head().unwrap().append_child(&style).unwrap();
+}
+
 #[wasm_bindgen_test]
 async fn an_illegal_click_does_not_replay_the_slide() {
+    load_app_css().await;
     let picker = mount_picker();
     search(&picker, "scholarsmate");
     wait_for_text(&picker, "ul.games", "1-0").await;
     find(&picker, "ul.games button.game").click();
     wait_for_text(&picker, ".opened-game .moves", "Nf6").await;
+    // Counts the animations that start: the → slide must, the illegal click must not.
+    let starts = std::rc::Rc::new(std::cell::Cell::new(0));
+    let counter = std::rc::Rc::clone(&starts);
+    let listener =
+        wasm_bindgen::closure::Closure::<dyn FnMut()>::new(move || counter.set(counter.get() + 1));
+    picker
+        .add_event_listener_with_callback("animationstart", listener.as_ref().unchecked_ref())
+        .unwrap();
+    listener.forget();
     press("ArrowRight");
-    sleep(50).await;
+    sleep(300).await;
+    assert!(
+        starts.get() > 0,
+        "the → slide animates, so a replay would show"
+    );
+    starts.set(0);
 
     // Black's king, then an empty square it cannot reach: e8e6 is illegal.
     click_square(&picker, "e8");
     click_square(&picker, "e6");
-    sleep(50).await;
+    sleep(300).await;
 
-    assert_eq!(moving_style(&picker), None);
+    assert_eq!(starts.get(), 0, "no animation replays");
 }
 
 #[wasm_bindgen_test]

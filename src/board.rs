@@ -2,7 +2,8 @@
 
 use crate::analysis::Score;
 use crate::move_tree::{MoveTree, NodeId};
-use shakmaty::{Board, Chess, Color, Piece, Position, Rank, Role, Square};
+use shakmaty::uci::UciMove;
+use shakmaty::{Board, CastlingMode, Chess, Color, Piece, Position, Rank, Role, Square};
 
 /// Column and row of `square` on an 8×8 grid seen from White: a8 is (0, 0), h1 is (7, 7).
 pub fn square_xy(square: Square) -> (u8, u8) {
@@ -31,6 +32,23 @@ pub fn move_uci(position: &Chess, from: Square, to: Square) -> String {
     let pawn = position.board().role_at(from) == Some(Role::Pawn);
     let promotes = pawn && matches!(to.rank(), Rank::First | Rank::Eighth);
     format!("{from}{to}{}", if promotes { "q" } else { "" })
+}
+
+/// Where the piece on `from` can legally go, as clicks name squares: castling targets the
+/// king's square (standard UCI), and the four promotions share one target. Sorted.
+pub fn targets(position: &Chess, from: Square) -> Vec<Square> {
+    let mut squares: Vec<Square> = position
+        .legal_moves()
+        .iter()
+        .filter(|mv| mv.from() == Some(from))
+        .filter_map(|mv| match mv.to_uci(CastlingMode::Standard) {
+            UciMove::Normal { to, .. } => Some(to),
+            _ => None,
+        })
+        .collect();
+    squares.sort();
+    squares.dedup();
+    squares
 }
 
 /// `line` in SAN numbered from its first move: `2. Qh5 Nc6`, or `1... e5 2. Qh5` from Black.
