@@ -168,8 +168,8 @@ pub fn GameReview(
                 .and_then(|first| tree.with_untracked(|tree| tree.parent(*first)))
         });
         fork.update(|fork| {
-            // How many fork moves stay: up to `from`, none when `from` is the branch point
-            // (or any other position of the game).
+            // How many fork moves stay: up to `from`, none at the branch point; from any
+            // other position of the game, a new fork.
             let kept = match fork.iter().position(|id| *id == from) {
                 Some(at) => at + 1,
                 None if branch == Some(from) => 0,
