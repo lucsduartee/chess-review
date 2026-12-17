@@ -156,9 +156,6 @@ pub fn GameReview(
         match selected.get_untracked() {
             // Only a legal target plays: any other square never reaches the tree.
             Some(from) if is_target(from) => {
-                // Updating the tree redraws the pieces before `advance` starts the slide.
-                motion.set(Vec::new());
-                fade.set(None);
                 let uci =
                     tree.with_untracked(|tree| board::move_uci(tree.position(node), from, square));
                 if let Some(Ok(next)) = tree.try_update(|tree| tree.play(node, &uci)) {
