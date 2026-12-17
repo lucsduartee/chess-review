@@ -132,3 +132,35 @@ async fn every_step_slides_a_piece_both_ways() {
 
     assert!(still.is_empty(), "no slide on {still:?}");
 }
+
+#[wasm_bindgen_test]
+async fn the_sliding_piece_is_drawn_over_the_others() {
+    let plies = chess_review::pgn::import(GAME).unwrap().mainline().len() - 1;
+    let board = mount_board();
+    sleep(100).await;
+    let mut covered = Vec::new();
+    let mut check = |label: String| {
+        let pieces = board.query_selector_all("svg.board text.piece").unwrap();
+        let last = pieces.get(pieces.length() - 1).unwrap();
+        let moving = board.query_selector("svg.board text.piece.moving").unwrap();
+        if moving.is_some_and(|piece| !piece.is_same_node(Some(&last))) {
+            covered.push(label);
+        }
+    };
+
+    for ply in 1..=plies {
+        press("ArrowRight");
+        sleep(20).await;
+        check(format!("forward to ply {ply}"));
+    }
+    for ply in (0..plies).rev() {
+        press("ArrowLeft");
+        sleep(20).await;
+        check(format!("back to ply {ply}"));
+    }
+
+    assert!(
+        covered.is_empty(),
+        "drawn under other pieces on {covered:?}"
+    );
+}
