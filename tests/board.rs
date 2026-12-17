@@ -96,3 +96,35 @@ fn a_capture_names_the_piece_taken_and_its_square() {
     let after = board("r3k2r/8/8/8/8/8/8/R4RK1 b kq - 1 1");
     assert_eq!(board::captured(&before, &after, Color::White), None);
 }
+
+#[test]
+fn castling_names_the_rook_it_shifts() {
+    use shakmaty::fen::Fen;
+    use shakmaty::{CastlingMode, Chess, Color, Position};
+    let board = |fen: &str| {
+        let position: Chess = fen
+            .parse::<Fen>()
+            .unwrap()
+            .into_position(CastlingMode::Standard)
+            .unwrap();
+        position.board().clone()
+    };
+    let before = board("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1");
+    // O-O: h1→f1; O-O-O: a1→d1.
+    let short = board("r3k2r/8/8/8/8/8/8/R4RK1 b kq - 1 1");
+    let long = board("r3k2r/8/8/8/8/8/8/2KR3R b kq - 1 1");
+    assert_eq!(
+        board::castling_rook(&before, &short, Color::White),
+        Some((Square::H1, Square::F1))
+    );
+    assert_eq!(
+        board::castling_rook(&before, &long, Color::White),
+        Some((Square::A1, Square::D1))
+    );
+    // A plain rook move is not castling: the main slide already covers it.
+    let rook_move = board("r3k2r/8/8/8/8/8/8/R3K1R1 b Qkq - 1 1");
+    assert_eq!(
+        board::castling_rook(&before, &rook_move, Color::White),
+        None
+    );
+}

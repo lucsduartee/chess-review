@@ -140,10 +140,14 @@ async fn the_sliding_piece_is_drawn_over_the_others() {
     sleep(100).await;
     let mut covered = Vec::new();
     let mut check = |label: String| {
+        // Sliding pieces (two when castling) come after every piece standing still.
         let pieces = board.query_selector_all("svg.board text.piece").unwrap();
-        let last = pieces.get(pieces.length() - 1).unwrap();
-        let moving = board.query_selector("svg.board text.piece.moving").unwrap();
-        if moving.is_some_and(|piece| !piece.is_same_node(Some(&last))) {
+        let classes: Vec<bool> = (0..pieces.length())
+            .filter_map(|index| pieces.get(index))
+            .filter_map(|node| node.dyn_into::<web_sys::Element>().ok())
+            .map(|piece| piece.class_list().contains("moving"))
+            .collect();
+        if classes.windows(2).any(|pair| pair[0] && !pair[1]) {
             covered.push(label);
         }
     };
@@ -201,5 +205,43 @@ async fn a_captured_piece_fades_out_forward_and_back_in_backward() {
         piece_at(&board, "svg.board text.piece.appearing"),
         g4,
         "pawn fades back in on g4"
+    );
+}
+
+/// The `--dx`/`--dy` offsets (in squares) of every sliding piece, sorted.
+fn slides(board: &HtmlElement) -> Vec<String> {
+    let moving = board
+        .query_selector_all("svg.board text.piece.moving")
+        .unwrap();
+    let mut styles: Vec<String> = (0..moving.length())
+        .filter_map(|index| moving.item(index))
+        .filter_map(|node| node.dyn_into::<web_sys::Element>().ok())
+        .map(|piece| piece.get_attribute("style").unwrap_or_default())
+        .collect();
+    styles.sort();
+    styles
+}
+
+#[wasm_bindgen_test]
+async fn castling_slides_the_rook_too_both_ways() {
+    let board = mount_board();
+    sleep(100).await;
+    // 6... O-O is ply 12: the king goes e8→g8 and the rook h8→f8.
+    for _ in 0..12 {
+        press("ArrowRight");
+        sleep(20).await;
+    }
+    assert_eq!(
+        slides(&board),
+        ["--dx: -2px; --dy: 0px", "--dx: 2px; --dy: 0px"],
+        "king from e8 and rook from h8"
+    );
+
+    press("ArrowLeft");
+    sleep(20).await;
+    assert_eq!(
+        slides(&board),
+        ["--dx: -2px; --dy: 0px", "--dx: 2px; --dy: 0px"],
+        "king back from g8 and rook back from f8"
     );
 }
