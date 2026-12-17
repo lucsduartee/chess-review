@@ -766,18 +766,27 @@ fn off_game_class(
     facts(node, after_opponent_error).as_ref().map(classify)
 }
 
-/// The positions the screen needs evaluated, most urgent first: the shown one and, for a
-/// move off the game, the parent and grandparent that classify it.
+/// The positions the screen needs evaluated, most urgent first: the shown one, then for each
+/// move off the game (the shown one, then the fork's) itself, its parent and its grandparent,
+/// which classify it.
 fn positions_needed(
     tree: &MoveTree,
     shown: NodeId,
-    _fork: &[NodeId],
+    fork: &[NodeId],
     off_game: impl Fn(NodeId) -> bool,
 ) -> Vec<NodeId> {
-    let depth = if off_game(shown) { 3 } else { 1 };
-    std::iter::successors(Some(shown), |&node| tree.parent(node))
-        .take(depth)
-        .collect()
+    let mut needed = vec![shown];
+    for &node in std::iter::once(&shown).chain(fork) {
+        if !off_game(node) {
+            continue;
+        }
+        for ancestor in std::iter::successors(Some(node), |&node| tree.parent(node)).take(3) {
+            if !needed.contains(&ancestor) {
+                needed.push(ancestor);
+            }
+        }
+    }
+    needed
 }
 
 #[cfg(test)]
