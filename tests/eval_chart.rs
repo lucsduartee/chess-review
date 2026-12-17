@@ -73,8 +73,15 @@ async fn mount(
     scores: HashMap<NodeId, Score>,
     classes: HashMap<NodeId, MoveClass>,
 ) -> (HtmlElement, MoveTree) {
+    mount_tree(tree_of_game(), scores, classes).await
+}
+
+async fn mount_tree(
+    tree: MoveTree,
+    scores: HashMap<NodeId, Score>,
+    classes: HashMap<NodeId, MoveClass>,
+) -> (HtmlElement, MoveTree) {
     load_app_css().await;
-    let tree = chess_review::pgn::import(GAME).unwrap();
     let container = container();
     let mounted = tree.clone();
     leptos::mount::mount_to(container.clone(), move || {
@@ -163,6 +170,45 @@ async fn on_a_phone_a_tap_beside_a_point_still_reaches_its_ply() {
     } else {
         chart.bottom() - 4.0
     };
+    let target = document()
+        .element_from_point(x as f32, y as f32)
+        .expect("something under the finger");
+    click(&target);
+    sleep(30).await;
+    assert_eq!(fen(&container), tree.fen(tree.mainline()[ply - 1]));
+}
+
+/// 120 plies of knights going out and back: columns narrower than an error point.
+fn long_game() -> MoveTree {
+    let mut tree = MoveTree::new();
+    let mut at = tree.root();
+    for uci in ["g1f3", "g8f6", "f3g1", "f6g8"]
+        .into_iter()
+        .cycle()
+        .take(120)
+    {
+        at = tree.play(at, uci).unwrap();
+    }
+    tree
+}
+
+#[wasm_bindgen_test]
+async fn a_tap_on_a_big_error_point_reaches_its_own_ply() {
+    let game = long_game();
+    let ply = 20;
+    let classes = HashMap::from([(game.mainline()[ply - 1], MoveClass::Blunder)]);
+    let scores = std::iter::once(game.root())
+        .chain(game.mainline())
+        .map(|node| (node, Score::Cp(0)))
+        .collect();
+    let (container, tree) = mount_tree(game, scores, classes).await;
+    container.style().set_property("width", "306px").unwrap();
+    find(&container, "svg.eval-chart").scroll_into_view();
+    sleep(50).await;
+    let dot = point(&container, ply).get_bounding_client_rect();
+    // The right edge of the dot, past the middle between this ply and the next.
+    let x = dot.right() - dot.width() * 0.1;
+    let y = dot.top() + dot.height() / 2.0;
     let target = document()
         .element_from_point(x as f32, y as f32)
         .expect("something under the finger");
