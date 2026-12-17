@@ -52,18 +52,27 @@ pub fn GameReview(
     spawn_evaluator(inbox, evals, engine_failed);
     let root = tree.with_untracked(MoveTree::root);
     let on_game = move |node: NodeId| node == root || main.with_value(|main| main.contains(&node));
+    // The class of a move: the game's from "Analisar", a move off the game from the engine's
+    // lines once its own, its parent's and its grandparent's positions are evaluated.
+    let move_class = move |node: NodeId| {
+        if on_game(node) {
+            classes.with(|classes| classes.get(&node).copied())
+        } else {
+            tree.with(|tree| evals.with(|evals| off_game_class(tree, evals, node)))
+        }
+    };
+
+    // The manual path played off the game, in order: its first move leaves the game at its
+    // parent. While `in_fork`, → follows this path instead of the game.
+    let fork = RwSignal::new(Vec::<NodeId>::new());
+    let in_fork = RwSignal::new(false);
+
     Effect::new(move |_| {
         let node = current.get();
-        // A move off the game is classified with its parent's and grandparent's lines too.
+        let line = fork.get();
         let request: Vec<Request> = tree.with_untracked(|tree| {
-            let mut nodes = vec![node];
-            if !on_game(node) {
-                nodes.extend(tree.parent(node));
-                nodes.extend(nodes.get(1).and_then(|&parent| tree.parent(parent)));
-            }
-            nodes
+            positions_needed(tree, node, &line, |node| !on_game(node))
                 .into_iter()
-                .rev()
                 .filter(|node| evals.with_untracked(|cached| !cached.contains_key(node)))
                 .map(|node| Request {
                     node,
@@ -79,20 +88,6 @@ pub fn GameReview(
             let _ = sender.unbounded_send(request);
         });
     });
-    // The class of a move: the game's from "Analisar", a move off the game from the engine's
-    // lines once its own, its parent's and its grandparent's positions are evaluated.
-    let move_class = move |node: NodeId| {
-        if on_game(node) {
-            classes.with(|classes| classes.get(&node).copied())
-        } else {
-            tree.with(|tree| evals.with(|evals| off_game_class(tree, evals, node)))
-        }
-    };
-
-    // The manual path played off the game, in order: its first move leaves the game at its
-    // parent. While `in_fork`, → follows this path instead of the game.
-    let fork = RwSignal::new(Vec::<NodeId>::new());
-    let in_fork = RwSignal::new(false);
 
     // The pieces that slide into the next shown position: (where each lands, where it comes from).
     let motion = RwSignal::new(Vec::<(Square, Square)>::new());
@@ -769,4 +764,18 @@ fn off_game_class(
         ),
     };
     facts(node, after_opponent_error).as_ref().map(classify)
+}
+
+/// The positions the screen needs evaluated, most urgent first: the shown one and, for a
+/// move off the game, the parent and grandparent that classify it.
+fn positions_needed(
+    tree: &MoveTree,
+    shown: NodeId,
+    _fork: &[NodeId],
+    off_game: impl Fn(NodeId) -> bool,
+) -> Vec<NodeId> {
+    let depth = if off_game(shown) { 3 } else { 1 };
+    std::iter::successors(Some(shown), |&node| tree.parent(node))
+        .take(depth)
+        .collect()
 }
