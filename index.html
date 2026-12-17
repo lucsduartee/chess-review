@@ -84,7 +84,7 @@
       }
       .ply {
         width: 100%; display: flex; gap: 0.35rem; padding: 0.3rem 0.5rem; border-color: transparent; background: none;
-        text-align: left; font: 0.9rem var(--mono); font-variant-numeric: tabular-nums;
+        text-align: left; white-space: nowrap; font: 0.9rem var(--mono); font-variant-numeric: tabular-nums;
       }
       .ply[aria-current="true"] { background: var(--amber); color: var(--slate); font-weight: 600; }
       .ply .symbol { margin-left: auto; font-weight: 700; }
@@ -164,6 +164,8 @@
       .moves {
         margin: 0.75rem 0 0; padding: 0.9rem 1rem; max-width: calc(var(--board) + var(--bar) + var(--gap));
         background: var(--panel); border-radius: 6px; line-height: 1.9; font-variant-numeric: tabular-nums;
+        /* partidas longas rolam aqui dentro em vez de esticar a página */
+        max-height: 8rem; overflow-y: auto;
       }
       .move { font-weight: 600; }
       .move.great, .symbol.great { color: #6DB8DE; }
@@ -176,14 +178,18 @@
       .move.miss, .symbol.miss { color: #DE86B0; }
 
       @media (min-width: 900px) {
-        :root { --list: 9rem; --board: min(calc(100vw - 5rem - 20rem - 2.5rem - var(--bar) - var(--list) - 2 * var(--gap)), 34rem, calc(100vh - 13rem)); }
-        .review { grid-template-columns: var(--bar) var(--board) var(--list); grid-template-areas: "eval board list"; }
-        .move-list { max-height: none; height: var(--board); }
+        :root { --board: min(calc(100vw - 5rem - 20rem - 2.5rem - var(--bar) - var(--gap)), 34rem, calc(100vh - 13rem)); }
         body { padding: 2rem; }
         .game-picker { grid-template-columns: 20rem 1fr; grid-template-rows: auto auto 1fr; align-items: start; }
         .game-picker > form, .game-picker > .status, .game-picker > .games { grid-column: 1; }
         .game-picker > .opened-game { grid-column: 2; grid-row: 1 / span 3; }
         .games { max-height: calc(100vh - 13rem); overflow-y: auto; }
+      }
+      /* a lista de lances só vira coluna quando sobra largura: antes disso fica embaixo e o tabuleiro não encolhe */
+      @media (min-width: 1100px) {
+        :root { --list: 9.5rem; --board: min(calc(100vw - 5rem - 20rem - 2.5rem - var(--bar) - var(--list) - 2 * var(--gap)), 34rem, calc(100vh - 13rem)); }
+        .review { grid-template-columns: var(--bar) var(--board) var(--list); grid-template-areas: "eval board list"; }
+        .move-list { max-height: none; height: var(--board); }
       }
       @media (prefers-reduced-motion: reduce) {
         *, *::before { transition: none !important; animation: none !important; }
