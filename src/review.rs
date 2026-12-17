@@ -63,8 +63,18 @@ pub fn GameReview(
         });
     });
 
+    // The piece that slides into the next shown position: (where it lands, where it comes from).
+    let motion = RwSignal::new(None::<(Square, Square)>);
+    let squares_of = move |node| {
+        tree.with_untracked(|tree| tree.uci(node))
+            .as_deref()
+            .and_then(move_squares)
+    };
     let back = move || {
-        if let Some(parent) = tree.with_untracked(|tree| tree.parent(current.get_untracked())) {
+        let node = current.get_untracked();
+        if let Some(parent) = tree.with_untracked(|tree| tree.parent(node)) {
+            // Taking a move back slides its piece from `to` home to `from`.
+            motion.set(squares_of(node));
             selected.set(None);
             current.set(parent);
         }
@@ -73,6 +83,7 @@ pub fn GameReview(
         let next =
             tree.with_untracked(|tree| tree.children(current.get_untracked()).first().copied());
         if let Some(next) = next {
+            motion.set(squares_of(next).map(|(from, to)| (to, from)));
             selected.set(None);
             current.set(next);
         }
@@ -103,6 +114,7 @@ pub fn GameReview(
                     tree.with_untracked(|tree| board::move_uci(tree.position(node), from, square));
                 // An illegal move leaves the tree and the position as they were.
                 if let Some(Ok(next)) = tree.try_update(|tree| tree.play(node, &uci)) {
+                    motion.set(None);
                     current.set(next);
                 }
             }
@@ -230,13 +242,28 @@ pub fn GameReview(
                 .iter()
                 .map(|(square, piece)| {
                     let (x, y) = board::square_xy(square);
-                    let class = match piece.color {
+                    let color = match piece.color {
                         Color::White => "piece white",
                         Color::Black => "piece black",
                     };
+                    // The sliding piece starts at its origin, offset in board squares.
+                    let slide =
+                        motion
+                            .get_untracked()
+                            .filter(|(at, _)| *at == square)
+                            .map(|(_, from)| {
+                                let (fx, fy) = board::square_xy(from);
+                                (i16::from(fx) - i16::from(x), i16::from(fy) - i16::from(y))
+                            });
+                    let class = if slide.is_some() {
+                        format!("{color} moving")
+                    } else {
+                        color.to_string()
+                    };
+                    let style = slide.map(|(dx, dy)| format!("--dx: {dx}px; --dy: {dy}px"));
                     // U+FE0E asks for the text glyph: iOS draws a bare ♟ as an emoji.
                     view! {
-                        <text class=class x=f32::from(x) + 0.5 y=f32::from(y) + 0.78>
+                        <text class=class style=style x=f32::from(x) + 0.5 y=f32::from(y) + 0.78>
                             {format!("{}\u{FE0E}", board::piece_glyph(piece))}
                         </text>
                     }
