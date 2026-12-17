@@ -141,8 +141,8 @@ async fn the_list_has_one_numbered_row_per_move() {
         .map(|row| row.text_content().unwrap_or_default().trim().to_string())
         .collect();
     assert_eq!(texts.len(), tree.mainline().len());
-    assert_eq!(texts[0], "1. e4");
-    assert_eq!(texts[1], "1... e5");
+    assert_eq!(texts[0], "1. d4");
+    assert_eq!(texts[1], "1... Nf6");
 }
 
 #[wasm_bindgen_test]
