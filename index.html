@@ -163,6 +163,14 @@
       button.analyse { margin-top: 1rem; }
       .analysis-status { margin: 0.5rem 0; color: var(--muted); }
       .analysis-status:empty { display: none; }
+      /* o caminho manual: um botão por lance, o atual em verde como no rascunho */
+      .fork { margin-top: 0.75rem; padding: 0.6rem; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+      .fork-head { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem; }
+      .fork-title { font-weight: 600; color: var(--win); margin-right: auto; }
+      .fork-head button { padding: 0.3rem 0.6rem; font-size: 0.85rem; }
+      .fork-moves { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: 0.4rem; }
+      .fork-move { width: 100%; padding: 0.35rem 0.5rem; text-align: left; white-space: nowrap; font: 0.9rem var(--mono); }
+      .fork-move[aria-current="true"] { background: var(--win); border-color: var(--win); color: var(--slate); font-weight: 600; }
       .moves {
         margin: 0.75rem 0 0; padding: 0.9rem 1rem; max-width: calc(var(--board) + var(--bar) + var(--gap));
         background: var(--panel); border-radius: 6px; line-height: 1.9; font-variant-numeric: tabular-nums;

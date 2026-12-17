@@ -329,3 +329,103 @@ async fn on_a_narrow_screen_the_move_list_sits_below_the_board() {
     let list = move_list(&board);
     assert!(list.get_bounding_client_rect().top() >= svg.get_bounding_client_rect().bottom());
 }
+
+fn board_fen(board: &HtmlElement) -> String {
+    board
+        .query_selector("svg.board")
+        .unwrap()
+        .unwrap()
+        .get_attribute("data-fen")
+        .unwrap()
+}
+
+/// A legal move from `node` that the game did not play: no castling, no promotion.
+fn manual_move(
+    tree: &chess_review::move_tree::MoveTree,
+    node: chess_review::move_tree::NodeId,
+) -> shakmaty::Move {
+    use shakmaty::Position;
+    let played = tree
+        .children(node)
+        .first()
+        .and_then(|child| tree.uci(*child));
+    tree.position(node)
+        .legal_moves()
+        .into_iter()
+        .find(|mv| {
+            !mv.is_castle()
+                && mv.promotion().is_none()
+                && Some(mv.to_uci(shakmaty::CastlingMode::Standard).to_string()) != played
+        })
+        .unwrap()
+}
+
+async fn play_by_click(board: &HtmlElement, mv: &shakmaty::Move) {
+    click_square(board, mv.from().unwrap());
+    sleep(20).await;
+    click_square(board, mv.to());
+    sleep(30).await;
+}
+
+#[wasm_bindgen_test]
+async fn after_a_restart_the_arrow_never_reaches_the_dropped_fork() {
+    load_app_css().await;
+    let tree = chess_review::pgn::import(GAME).unwrap();
+    let last = *tree.mainline().last().unwrap();
+    let board = mount_board();
+    sleep(100).await;
+    // A fork from the game's last position, then a restart.
+    let rows = board.query_selector_all("ol.move-list button.ply").unwrap();
+    click(&rows.get(rows.length() - 1).unwrap().dyn_into().unwrap());
+    sleep(30).await;
+    play_by_click(&board, &manual_move(&tree, last)).await;
+    click(
+        &board
+            .query_selector("section.fork button.restart")
+            .unwrap()
+            .unwrap(),
+    );
+    sleep(30).await;
+
+    click(&rows.get(rows.length() - 1).unwrap().dyn_into().unwrap());
+    sleep(30).await;
+    press("ArrowRight");
+    sleep(30).await;
+    assert_eq!(
+        board_fen(&board),
+        tree.fen(last),
+        "→ stops at the end of the game"
+    );
+}
+
+#[wasm_bindgen_test]
+async fn replaying_the_forks_first_move_keeps_the_fork() {
+    load_app_css().await;
+    let mut tree = chess_review::pgn::import(GAME).unwrap();
+    let branch = tree.mainline()[3];
+    let board = mount_board();
+    sleep(100).await;
+    for _ in 0..4 {
+        press("ArrowRight");
+        sleep(20).await;
+    }
+    let first = manual_move(&tree, branch);
+    play_by_click(&board, &first).await;
+    let first_node = tree
+        .play(
+            branch,
+            &first.to_uci(shakmaty::CastlingMode::Standard).to_string(),
+        )
+        .unwrap();
+    play_by_click(&board, &manual_move(&tree, first_node)).await;
+    press("ArrowLeft");
+    sleep(20).await;
+    press("ArrowLeft");
+    sleep(20).await;
+
+    play_by_click(&board, &first).await;
+    let chips = board
+        .query_selector_all("section.fork button.fork-move")
+        .unwrap();
+    assert_eq!(chips.length(), 2, "the fork goes on");
+}

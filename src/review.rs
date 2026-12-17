@@ -63,6 +63,11 @@ pub fn GameReview(
         });
     });
 
+    // The manual path played off the game, in order: its first move leaves the game at its
+    // parent. While `in_fork`, → follows this path instead of the game.
+    let fork = RwSignal::new(Vec::<NodeId>::new());
+    let in_fork = RwSignal::new(false);
+
     // The pieces that slide into the next shown position: (where each lands, where it comes from).
     let motion = RwSignal::new(Vec::<(Square, Square)>::new());
     // Leptos reuses the piece elements between steps: alternating the animation's name
@@ -118,14 +123,21 @@ pub fn GameReview(
         current.set(next);
     };
     let forward = move || {
-        let next =
-            tree.with_untracked(|tree| tree.children(current.get_untracked()).first().copied());
+        let node = current.get_untracked();
+        // The fork while in it, else the game: never a branch left behind.
+        let leaf = if in_fork.get_untracked() {
+            fork.with_untracked(|fork| fork.last().copied())
+        } else {
+            main.with_value(|main| main.last().copied())
+        };
+        let next = leaf.and_then(|leaf| tree.with_untracked(|tree| next_toward(tree, node, leaf)));
         if let Some(next) = next {
             advance(next);
         }
     };
     // A click on the move list jumps there: no slide, nothing selected.
     let jump = move |node: NodeId| {
+        in_fork.set(false);
         selected.set(None);
         motion.set(Vec::new());
         fade.set(None);
@@ -144,6 +156,36 @@ pub fn GameReview(
     });
     on_cleanup(move || keys.remove());
 
+    // A manual move off the game opens a fork; inside the fork it continues it, replacing
+    // whatever followed `from`. The game's own move leaves the fork as it was.
+    let record_fork = move |from: NodeId, next: NodeId| {
+        if main.with_value(|main| main.contains(&next)) {
+            in_fork.set(false);
+            return;
+        }
+        let branch = fork.with_untracked(|fork| {
+            fork.first()
+                .and_then(|first| tree.with_untracked(|tree| tree.parent(*first)))
+        });
+        fork.update(|fork| {
+            // How many fork moves stay: up to `from`, none at the branch point; from any
+            // other position of the game, a new fork.
+            let kept = match fork.iter().position(|id| *id == from) {
+                Some(at) => at + 1,
+                None if branch == Some(from) => 0,
+                None => {
+                    *fork = vec![next];
+                    return;
+                }
+            };
+            // Replaying the fork's own next move keeps the rest of it.
+            if fork.get(kept) != Some(&next) {
+                fork.truncate(kept);
+                fork.push(next);
+            }
+        });
+        in_fork.set(true);
+    };
     let click_square = move |square: Square| {
         let node = current.get_untracked();
         let own_piece = tree.with_untracked(|tree| {
@@ -159,6 +201,7 @@ pub fn GameReview(
                 let uci =
                     tree.with_untracked(|tree| board::move_uci(tree.position(node), from, square));
                 if let Some(Ok(next)) = tree.try_update(|tree| tree.play(node, &uci)) {
+                    record_fork(node, next);
                     advance(next);
                 }
             }
@@ -442,6 +485,54 @@ pub fn GameReview(
         }
     });
 
+    // The fork below the board: one chip per manual move, plus the way back and a restart.
+    let fork_panel = move || {
+        // Only the fork redraws the panel: a node's label never changes as the tree grows.
+        let line = fork.get();
+        let branch = tree.with_untracked(|tree| tree.parent(*line.first()?))?;
+        let chips = tree.with_untracked(|tree| {
+            line.iter()
+                .map(|&node| {
+                    let label = board::line_text(tree, &[node]);
+                    view! {
+                        <li>
+                            <button
+                                class="fork-move"
+                                aria-current=move || (current.get() == node).then_some("true")
+                                on:click=move |_| {
+                                    jump(node);
+                                    in_fork.set(true);
+                                }
+                            >
+                                {label}
+                            </button>
+                        </li>
+                    }
+                })
+                .collect_view()
+        });
+        Some(view! {
+            <section class="fork">
+                <div class="fork-head">
+                    <span class="fork-title">"Fork"</span>
+                    <button class="fork-exit" on:click=move |_| jump(branch)>
+                        "Voltar à partida"
+                    </button>
+                    <button
+                        class="restart"
+                        on:click=move |_| {
+                            fork.set(Vec::new());
+                            jump(tree.with_untracked(MoveTree::root));
+                        }
+                    >
+                        "Reiniciar partida"
+                    </button>
+                </div>
+                <ol class="fork-moves">{chips}</ol>
+            </section>
+        })
+    };
+
     view! {
         <div class="review">
             <div class="eval" data-fen=move || shown().map(|_| fen()).unwrap_or_default()>
@@ -488,11 +579,25 @@ pub fn GameReview(
                     <button class="next" on:click=move |_| forward()>"›"</button>
                 </div>
                 <p class="variation">{variation_text}</p>
+                {fork_panel}
             </div>
             <ol class="move-list" node_ref=list>
                 {move_rows}
             </ol>
         </div>
+    }
+}
+
+/// The child of `from` on the way to `leaf`, when `from` is one of `leaf`'s ancestors;
+/// `None` at `leaf` itself, so → stops at the end of the line.
+fn next_toward(tree: &MoveTree, from: NodeId, leaf: NodeId) -> Option<NodeId> {
+    let mut at = leaf;
+    loop {
+        let parent = tree.parent(at)?;
+        if parent == from {
+            return Some(at);
+        }
+        at = parent;
     }
 }
 
