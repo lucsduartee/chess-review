@@ -818,4 +818,41 @@ mod tests {
         }
         assert_eq!(needed.len(), 5, "no position twice");
     }
+
+    fn eval(cp: i32, second: Option<i32>, best_move: &str) -> Eval {
+        Eval {
+            score: Score::Cp(cp),
+            second: second.map(Score::Cp),
+            best_move: Some(best_move.to_string()),
+        }
+    }
+
+    #[test]
+    fn the_engines_only_good_move_off_the_game_is_great() {
+        let (tree, line) = fork_line();
+        // From the start, 1. f3 keeps the balance and the next best line loses.
+        let evals = HashMap::from([
+            (tree.root(), eval(0, Some(-400), "f2f3")),
+            (line[0], eval(0, None, "e7e5")),
+        ]);
+        assert_eq!(
+            off_game_class(&tree, &evals, line[0]),
+            Some(MoveClass::Great)
+        );
+    }
+
+    #[test]
+    fn a_win_given_back_after_the_opponents_blunder_is_a_miss() {
+        let (tree, line) = fork_line();
+        // 1... e5 hands White a win; 2. g4 instead of the engine's d4 gives it back.
+        let evals = HashMap::from([
+            (line[0], eval(0, None, "e7e6")),
+            (line[1], eval(800, None, "d2d4")),
+            (line[2], eval(0, None, "d8h4")),
+        ]);
+        assert_eq!(
+            off_game_class(&tree, &evals, line[2]),
+            Some(MoveClass::Miss)
+        );
+    }
 }
