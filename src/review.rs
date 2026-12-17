@@ -245,9 +245,12 @@ pub fn GameReview(
         .collect_view();
     let pieces = move || {
         tree.with(|tree| {
-            tree.position(current.get())
-                .board()
-                .iter()
+            let landing = motion.get_untracked().map(|(at, _)| at);
+            let mut placed: Vec<_> = tree.position(current.get()).board().iter().collect();
+            // SVG paints in document order: the sliding piece goes last, over the others.
+            placed.sort_by_key(|(square, _)| Some(*square) == landing);
+            placed
+                .into_iter()
                 .map(|(square, piece)| {
                     let (x, y) = board::square_xy(square);
                     let color = match piece.color {
