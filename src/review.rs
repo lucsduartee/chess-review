@@ -173,8 +173,8 @@ pub fn GameReview(
         let (x, y) = (f32::from(x), f32::from(y));
         Some(view! {
             <g class=format!("badge {}", crate::game_picker::css_class(class)) data-square=to.to_string()>
-                <circle cx=x + 0.84 cy=y + 0.16 r="0.15" />
-                <text x=x + 0.84 y=y + 0.21 text-anchor="middle">
+                <circle cx=x + 0.83 cy=y + 0.17 r="0.15" />
+                <text x=x + 0.83 y=y + 0.22 text-anchor="middle">
                     {class.symbol()}
                 </text>
             </g>
