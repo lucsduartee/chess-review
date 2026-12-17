@@ -52,10 +52,10 @@ fn element(container: &HtmlElement, selector: &str) -> Element {
 
 async fn wait_for_text(container: &HtmlElement, selector: &str, wanted: &str) {
     for _ in 0..1200 {
-        if let Some(found) = container.query_selector(selector).unwrap() {
-            if found.text_content().unwrap_or_default().contains(wanted) {
-                return;
-            }
+        if let Some(found) = container.query_selector(selector).unwrap()
+            && found.text_content().unwrap_or_default().contains(wanted)
+        {
+            return;
         }
         sleep(50).await;
     }
