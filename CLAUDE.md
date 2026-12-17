@@ -48,7 +48,7 @@ CI (`.github/workflows/ci.yml`) runs on every PR: fmt, both clippy runs, `cargo 
 - `Score` is White's point of view (`Cp`, `Mate(n)` with `Mate(0)` = White mated, `MateGiven` = Black mated); `Score::from_engine` converts the engine's side-to-move score.
 - `analyse_game` (wasm32) evaluates the root and the main line with two engine lines each and returns one `MoveReview` per position (root first, no class); a move is classified with its parent's lines and its own score; `judgment` is `severity(&facts)`: the error level of the points lost (a Miss keeps the level of what it gave back), `None` for the engine's own move.
 - The move list after "Analisar" is one `span.move.<class>` per move with the class name in `title`; the text stays `SAN + symbol + score` (`Nf6?? #1`).
-- The opened game's "Analisar" button spawns the engine with the relative URL `engine/stockfish-19-lite-single.js` (it resolves against the document base) at depth 12; a generation counter drops results for a game that is no longer open.
+- The opened game's "Analisar" button spawns the engine with the relative URL `engine/stockfish-19-lite-single.js` (it resolves against the document base) at depth 12; a generation counter drops results for a game that is no longer open. The button is disabled while the analysis runs and once it is done (same game, same depth: nothing new); a failure or opening a game enables it again.
 - Browser tests that mount components share one page: mount each into its own container (`leptos::mount::mount_to`) and query inside it. Never clear `body`: the test runner reports through it.
 
 ## Review
