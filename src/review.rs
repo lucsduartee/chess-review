@@ -8,19 +8,21 @@ use leptos::prelude::*;
 use shakmaty::{Color, Piece, Position, Square};
 use wasm_bindgen::JsCast;
 
-use crate::analysis::{MoveClass, Score};
+use crate::analysis::{Judgment, MoveClass, MoveFacts, Score, classify, severity};
 use crate::board;
 use crate::move_tree::{MoveTree, NodeId};
 
-/// The engine's verdict on one position.
+/// The engine's verdict on one position, from White's point of view.
 #[derive(Clone)]
 struct Eval {
     score: Score,
-    /// First move of each engine line in UCI, best first.
-    arrows: Vec<String>,
+    /// The second line's score, which tells a Great move apart.
+    second: Option<Score>,
+    /// The best line's first move in UCI: the one arrow on the board.
+    best_move: Option<String>,
 }
 
-/// A position the engine should evaluate.
+/// A position the engine should evaluate; a request is a list of them, evaluated in order.
 // Only the browser build runs the engine.
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 struct Request {
@@ -44,24 +46,48 @@ pub fn GameReview(
     let evals = RwSignal::new(HashMap::<NodeId, Eval>::new());
     let engine_failed = RwSignal::new(false);
 
-    let (requests, inbox) = mpsc::unbounded::<Request>();
+    let (requests, inbox) = mpsc::unbounded::<Vec<Request>>();
     // Dropped with the component: the evaluator loop then ends and its worker terminates.
     let requests = StoredValue::new(requests);
     spawn_evaluator(inbox, evals, engine_failed);
+    let root = tree.with_untracked(MoveTree::root);
+    let on_game = move |node: NodeId| node == root || main.with_value(|main| main.contains(&node));
     Effect::new(move |_| {
         let node = current.get();
-        if evals.with_untracked(|cached| cached.contains_key(&node)) {
+        // A move off the game is classified with its parent's and grandparent's lines too.
+        let request: Vec<Request> = tree.with_untracked(|tree| {
+            let mut nodes = vec![node];
+            if !on_game(node) {
+                nodes.extend(tree.parent(node));
+                nodes.extend(nodes.get(1).and_then(|&parent| tree.parent(parent)));
+            }
+            nodes
+                .into_iter()
+                .rev()
+                .filter(|node| evals.with_untracked(|cached| !cached.contains_key(node)))
+                .map(|node| Request {
+                    node,
+                    fen: tree.fen(node),
+                    turn: tree.position(node).turn(),
+                })
+                .collect()
+        });
+        if request.is_empty() {
             return;
         }
-        let request = tree.with_untracked(|tree| Request {
-            node,
-            fen: tree.fen(node),
-            turn: tree.position(node).turn(),
-        });
-        requests.with_value(|sender: &UnboundedSender<Request>| {
+        requests.with_value(|sender: &UnboundedSender<Vec<Request>>| {
             let _ = sender.unbounded_send(request);
         });
     });
+    // The class of a move: the game's from "Analisar", a move off the game from the engine's
+    // lines once its own, its parent's and its grandparent's positions are evaluated.
+    let move_class = move |node: NodeId| {
+        if on_game(node) {
+            classes.with(|classes| classes.get(&node).copied())
+        } else {
+            tree.with(|tree| evals.with(|evals| off_game_class(tree, evals, node)))
+        }
+    };
 
     // The manual path played off the game, in order: its first move leaves the game at its
     // parent. While `in_fork`, → follows this path instead of the game.
@@ -253,7 +279,7 @@ pub fn GameReview(
     let last_move =
         move || tree.with(|tree| tree.uci(current.get()).as_deref().and_then(move_squares));
     let badge = move || {
-        let class = classes.with(|classes| classes.get(&current.get()).copied())?;
+        let class = move_class(current.get())?;
         let (_, to) = last_move()?;
         let (x, y) = board::square_xy(to);
         let (x, y) = (f32::from(x), f32::from(y));
@@ -396,8 +422,7 @@ pub fn GameReview(
     };
     let arrows = move || {
         shown()
-            .map(|eval| eval.arrows)
-            .unwrap_or_default()
+            .and_then(|eval| eval.best_move)
             .into_iter()
             .enumerate()
             .filter_map(|(rank, uci)| {
@@ -494,6 +519,16 @@ pub fn GameReview(
             line.iter()
                 .map(|&node| {
                     let label = board::line_text(tree, &[node]);
+                    let symbol = move || {
+                        move_class(node).map(|class| {
+                            view! {
+                                <span class=format!(
+                                    "symbol {}",
+                                    crate::game_picker::css_class(class),
+                                )>{class.symbol()}</span>
+                            }
+                        })
+                    };
                     view! {
                         <li>
                             <button
@@ -505,6 +540,7 @@ pub fn GameReview(
                                 }
                             >
                                 {label}
+                                {symbol}
                             </button>
                         </li>
                     }
@@ -626,59 +662,62 @@ fn belongs_elsewhere(event: &web_sys::KeyboardEvent) -> bool {
 
 #[cfg(target_arch = "wasm32")]
 fn spawn_evaluator(
-    mut inbox: UnboundedReceiver<Request>,
+    mut inbox: UnboundedReceiver<Vec<Request>>,
     evals: RwSignal<HashMap<NodeId, Eval>>,
     engine_failed: RwSignal<bool>,
 ) {
     use futures::StreamExt;
     /// Depth of the position on screen: tens of milliseconds per position.
     const DEPTH: u32 = 12;
-    /// Only the engine's best line: its first move is the one arrow on the board.
-    const LINES: u32 = 1;
+    /// The best line draws the arrow; the second one is what `classify` needs for Great.
+    const LINES: u32 = 2;
     const ENGINE_URL: &str = "engine/stockfish-19-lite-single.js";
     const ENGINE_TIMEOUT_MS: u32 = 30_000;
 
     leptos::task::spawn_local(async move {
         let mut engine = None;
-        while let Some(mut request) = inbox.next().await {
-            // Only the newest position matters: skip the ones navigated past.
+        while let Some(mut batch) = inbox.next().await {
+            // Only the newest request matters: skip the ones navigated past.
             while let Ok(newer) = inbox.try_recv() {
-                request = newer;
+                batch = newer;
             }
-            if engine.is_none() {
-                // A relative URL resolves against the document base (`/chess-review/` on Pages).
-                engine = crate::engine::Engine::spawn(ENGINE_URL, ENGINE_TIMEOUT_MS)
-                    .await
-                    .ok();
-            }
-            let Some(running) = engine.as_mut() else {
-                let _ = engine_failed.try_set(true);
-                continue;
-            };
-            let Ok(analysis) = running.analyse(&request.fen, DEPTH, LINES).await else {
-                // A failed engine is dropped, which terminates its worker; the next request respawns it.
-                engine = None;
-                let _ = engine_failed.try_set(true);
-                continue;
-            };
-            let Some(best) = analysis.lines.first() else {
-                continue;
-            };
-            let eval = Eval {
-                score: Score::from_engine(best.score.clone(), request.turn),
-                arrows: analysis
+            for request in batch {
+                if engine.is_none() {
+                    // A relative URL resolves against the document base (`/chess-review/` on Pages).
+                    engine = crate::engine::Engine::spawn(ENGINE_URL, ENGINE_TIMEOUT_MS)
+                        .await
+                        .ok();
+                }
+                let Some(running) = engine.as_mut() else {
+                    let _ = engine_failed.try_set(true);
+                    continue;
+                };
+                let Ok(analysis) = running.analyse(&request.fen, DEPTH, LINES).await else {
+                    // A failed engine is dropped, which terminates its worker; the next request respawns it.
+                    engine = None;
+                    let _ = engine_failed.try_set(true);
+                    continue;
+                };
+                let mut lines = analysis
                     .lines
                     .iter()
-                    .filter_map(|line| line.pv.first().cloned())
-                    .collect(),
-            };
-            let _ = engine_failed.try_set(false);
-            // The component is gone: stop, dropping the engine.
-            if evals
-                .try_update(|cached| cached.insert(request.node, eval))
-                .is_none()
-            {
-                return;
+                    .map(|line| (Score::from_engine(line.score.clone(), request.turn), line));
+                let Some((score, best)) = lines.next() else {
+                    continue;
+                };
+                let eval = Eval {
+                    score,
+                    second: lines.next().map(|(score, _)| score),
+                    best_move: best.pv.first().cloned(),
+                };
+                let _ = engine_failed.try_set(false);
+                // The component is gone: stop, dropping the engine.
+                if evals
+                    .try_update(|cached| cached.insert(request.node, eval))
+                    .is_none()
+                {
+                    return;
+                }
             }
         }
     });
@@ -686,7 +725,7 @@ fn spawn_evaluator(
 
 #[cfg(not(target_arch = "wasm32"))]
 fn spawn_evaluator(
-    _inbox: UnboundedReceiver<Request>,
+    _inbox: UnboundedReceiver<Vec<Request>>,
     _evals: RwSignal<HashMap<NodeId, Eval>>,
     _engine_failed: RwSignal<bool>,
 ) {
@@ -699,4 +738,35 @@ enum Fade {
     Out(Square, Piece),
     /// Going back: the square where the taken piece comes back.
     In(Square),
+}
+
+/// The class of a move off the game, by the same rule as the game's: its parent's lines
+/// against its own score, after an opponent's error when the parent move was one.
+fn off_game_class(
+    tree: &MoveTree,
+    evals: &HashMap<NodeId, Eval>,
+    node: NodeId,
+) -> Option<MoveClass> {
+    let facts = |node: NodeId, after_opponent_error: bool| {
+        let parent = tree.parent(node)?;
+        let (before, after) = (evals.get(&parent)?, evals.get(&node)?);
+        Some(MoveFacts {
+            mover: tree.position(parent).turn(),
+            best: before.score,
+            second: before.second,
+            played: after.score,
+            played_best: before.best_move.is_some() && before.best_move == tree.uci(node),
+            after_opponent_error,
+        })
+    };
+    let parent = tree.parent(node)?;
+    // The root's children follow no move; any other parent move needs its own lines first.
+    let after_opponent_error = match tree.parent(parent) {
+        None => false,
+        Some(_) => matches!(
+            severity(&facts(parent, false)?),
+            Some(Judgment::Mistake | Judgment::Blunder)
+        ),
+    };
+    facts(node, after_opponent_error).as_ref().map(classify)
 }
