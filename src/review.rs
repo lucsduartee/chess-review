@@ -8,7 +8,7 @@ use leptos::prelude::*;
 use shakmaty::{Color, Position, Square};
 use wasm_bindgen::JsCast;
 
-use crate::analysis::Score;
+use crate::analysis::{MoveClass, Score};
 use crate::board;
 use crate::move_tree::{MoveTree, NodeId};
 
@@ -30,7 +30,12 @@ struct Request {
 }
 
 #[component]
-pub fn GameReview(tree: MoveTree) -> impl IntoView {
+pub fn GameReview(
+    tree: MoveTree,
+    /// The class of each analysed move, empty before "Analisar".
+    #[prop(into)]
+    classes: Signal<HashMap<NodeId, MoveClass>>,
+) -> impl IntoView {
     // The game as opened: a move played at its end is a variation, not a longer main line.
     let main = StoredValue::new(tree.mainline());
     let tree = RwSignal::new(tree);
@@ -58,8 +63,18 @@ pub fn GameReview(tree: MoveTree) -> impl IntoView {
         });
     });
 
+    // The piece that slides into the next shown position: (where it lands, where it comes from).
+    let motion = RwSignal::new(None::<(Square, Square)>);
+    let squares_of = move |node| {
+        tree.with_untracked(|tree| tree.uci(node))
+            .as_deref()
+            .and_then(move_squares)
+    };
     let back = move || {
-        if let Some(parent) = tree.with_untracked(|tree| tree.parent(current.get_untracked())) {
+        let node = current.get_untracked();
+        if let Some(parent) = tree.with_untracked(|tree| tree.parent(node)) {
+            // Taking a move back slides its piece from `to` home to `from`.
+            motion.set(squares_of(node));
             selected.set(None);
             current.set(parent);
         }
@@ -68,6 +83,7 @@ pub fn GameReview(tree: MoveTree) -> impl IntoView {
         let next =
             tree.with_untracked(|tree| tree.children(current.get_untracked()).first().copied());
         if let Some(next) = next {
+            motion.set(squares_of(next).map(|(from, to)| (to, from)));
             selected.set(None);
             current.set(next);
         }
@@ -94,6 +110,8 @@ pub fn GameReview(tree: MoveTree) -> impl IntoView {
         match selected.get_untracked() {
             Some(from) if from != square && !own_piece => {
                 selected.set(None);
+                // Only ←/→ slide a piece; updating the tree redraws the pieces even when the move is illegal.
+                motion.set(None);
                 let uci =
                     tree.with_untracked(|tree| board::move_uci(tree.position(node), from, square));
                 // An illegal move leaves the tree and the position as they were.
@@ -145,6 +163,24 @@ pub fn GameReview(tree: MoveTree) -> impl IntoView {
         })
     };
 
+    // From and to squares of the move that led to the shown position.
+    let last_move =
+        move || tree.with(|tree| tree.uci(current.get()).as_deref().and_then(move_squares));
+    let badge = move || {
+        let class = classes.with(|classes| classes.get(&current.get()).copied())?;
+        let (_, to) = last_move()?;
+        let (x, y) = board::square_xy(to);
+        let (x, y) = (f32::from(x), f32::from(y));
+        Some(view! {
+            <g class=format!("badge {}", crate::game_picker::css_class(class)) data-square=to.to_string()>
+                <circle cx=x + 0.83 cy=y + 0.17 r="0.15" />
+                <text x=x + 0.83 y=y + 0.22 text-anchor="middle">
+                    {class.symbol()}
+                </text>
+            </g>
+        })
+    };
+
     let squares = Square::ALL
         .into_iter()
         .map(|square| {
@@ -158,11 +194,14 @@ pub fn GameReview(tree: MoveTree) -> impl IntoView {
                     width="1"
                     height="1"
                     class=move || {
-                        match (selected.get() == Some(square), light) {
+                        let base = match (selected.get() == Some(square), light) {
                             (true, _) => "square selected",
                             (false, true) => "square light",
                             (false, false) => "square dark",
-                        }
+                        };
+                        let moved = last_move()
+                            .is_some_and(|(from, to)| square == from || square == to);
+                        if moved { format!("{base} last-move") } else { base.to_string() }
                     }
                     on:click=move |_| click_square(square)
                 />
@@ -204,13 +243,28 @@ pub fn GameReview(tree: MoveTree) -> impl IntoView {
                 .iter()
                 .map(|(square, piece)| {
                     let (x, y) = board::square_xy(square);
-                    let class = match piece.color {
+                    let color = match piece.color {
                         Color::White => "piece white",
                         Color::Black => "piece black",
                     };
+                    // The sliding piece starts at its origin, offset in board squares.
+                    let slide =
+                        motion
+                            .get_untracked()
+                            .filter(|(at, _)| *at == square)
+                            .map(|(_, from)| {
+                                let (fx, fy) = board::square_xy(from);
+                                (i16::from(fx) - i16::from(x), i16::from(fy) - i16::from(y))
+                            });
+                    let class = if slide.is_some() {
+                        format!("{color} moving")
+                    } else {
+                        color.to_string()
+                    };
+                    let style = slide.map(|(dx, dy)| format!("--dx: {dx}px; --dy: {dy}px"));
                     // U+FE0E asks for the text glyph: iOS draws a bare ♟ as an emoji.
                     view! {
-                        <text class=class x=f32::from(x) + 0.5 y=f32::from(y) + 0.78>
+                        <text class=class style=style x=f32::from(x) + 0.5 y=f32::from(y) + 0.78>
                             {format!("{}\u{FE0E}", board::piece_glyph(piece))}
                         </text>
                     }
@@ -281,6 +335,7 @@ pub fn GameReview(tree: MoveTree) -> impl IntoView {
                     {coords}
                     {pieces}
                     {arrows}
+                    {badge}
                 </svg>
                 <div class="nav">
                     <button class="prev" on:click=move |_| back()>"‹"</button>
@@ -291,6 +346,11 @@ pub fn GameReview(tree: MoveTree) -> impl IntoView {
             </div>
         </div>
     }
+}
+
+/// The from and to squares of a UCI move.
+fn move_squares(uci: &str) -> Option<(Square, Square)> {
+    Some((uci.get(0..2)?.parse().ok()?, uci.get(2..4)?.parse().ok()?))
 }
 
 /// True when the key belongs elsewhere: a text field keeps its own arrow keys, and

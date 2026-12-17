@@ -205,3 +205,73 @@ async fn a_game_without_the_user_shows_both_players_and_no_outcome() {
     );
     assert_eq!(row.get_attribute("data-outcome"), None);
 }
+
+fn press(key: &str) {
+    let init = web_sys::KeyboardEventInit::new();
+    init.set_key(key);
+    init.set_cancelable(true);
+    let event =
+        web_sys::KeyboardEvent::new_with_keyboard_event_init_dict("keydown", &init).unwrap();
+    window().dispatch_event(&event).unwrap();
+}
+
+fn click_square(picker: &HtmlElement, square: &str) {
+    let init = web_sys::EventInit::new();
+    init.set_bubbles(true);
+    let event = web_sys::Event::new_with_event_init_dict("click", &init).unwrap();
+    picker
+        .query_selector(&format!("rect[data-square=\"{square}\"]"))
+        .unwrap()
+        .unwrap()
+        .dispatch_event(&event)
+        .unwrap();
+}
+
+fn moving_style(picker: &HtmlElement) -> Option<String> {
+    picker
+        .query_selector("svg.board text.piece.moving")
+        .unwrap()
+        .and_then(|piece| piece.get_attribute("style"))
+}
+
+#[wasm_bindgen_test]
+async fn the_moved_piece_slides_from_its_origin_both_ways() {
+    let picker = mount_picker();
+    search(&picker, "scholarsmate");
+    wait_for_text(&picker, "ul.games", "1-0").await;
+    find(&picker, "ul.games button.game").click();
+    wait_for_text(&picker, ".opened-game .moves", "Nf6").await;
+
+    // 1. e4: the pawn lands on e4 and starts two squares lower, on e2.
+    press("ArrowRight");
+    sleep(50).await;
+    assert_eq!(
+        moving_style(&picker).as_deref(),
+        Some("--dx: 0px; --dy: 2px")
+    );
+    // Back: the pawn lands on e2 and starts on e4.
+    press("ArrowLeft");
+    sleep(50).await;
+    assert_eq!(
+        moving_style(&picker).as_deref(),
+        Some("--dx: 0px; --dy: -2px")
+    );
+}
+
+#[wasm_bindgen_test]
+async fn an_illegal_click_does_not_replay_the_slide() {
+    let picker = mount_picker();
+    search(&picker, "scholarsmate");
+    wait_for_text(&picker, "ul.games", "1-0").await;
+    find(&picker, "ul.games button.game").click();
+    wait_for_text(&picker, ".opened-game .moves", "Nf6").await;
+    press("ArrowRight");
+    sleep(50).await;
+
+    // Black's king, then an empty square it cannot reach: e8e6 is illegal.
+    click_square(&picker, "e8");
+    click_square(&picker, "e6");
+    sleep(50).await;
+
+    assert_eq!(moving_style(&picker), None);
+}

@@ -104,6 +104,22 @@
         font-size: 0.82px; text-anchor: middle; pointer-events: none; user-select: none;
         font-family: "Apple Symbols", "Segoe UI Symbol", "DejaVu Sans", serif; paint-order: stroke;
       }
+      /* a peça do último lance desliza da origem até a casa: --dx/--dy em casas do tabuleiro */
+      .piece.moving { animation: slide 0.18s ease-out; }
+      @keyframes slide { from { transform: translate(var(--dx), var(--dy)); } }
+      .square.last-move { fill: color-mix(in srgb, var(--amber) 38%, var(--light)); }
+      .square.dark.last-move { fill: color-mix(in srgb, var(--amber) 45%, var(--dark)); }
+      .badge circle { stroke: var(--slate); stroke-width: 0.03; }
+      .badge text { font: 700 0.15px var(--sans); fill: var(--slate); pointer-events: none; }
+      .badge { pointer-events: none; }
+      .badge.great circle { fill: #6DB8DE; }
+      .badge.best circle { fill: var(--win); }
+      .badge.excellent circle { fill: #A3CB95; }
+      .badge.good circle { fill: #C2D1BC; }
+      .badge.inaccuracy circle { fill: #E8CB6A; }
+      .badge.mistake circle { fill: #E89A52; }
+      .badge.blunder circle { fill: var(--loss); }
+      .badge.miss circle { fill: #DE86B0; }
       .piece.white { fill: #F8F9F5; stroke: #1A2128; stroke-width: 0.04px; }
       .piece.black { fill: #182027; stroke: rgba(232, 236, 230, 0.35); stroke-width: 0.02px; }
       .arrow { stroke: var(--amber); stroke-width: 0.1; stroke-linecap: round; opacity: 0.55; pointer-events: none; }

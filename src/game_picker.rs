@@ -107,7 +107,8 @@ fn annotated_moves(tree: &MoveTree, reviews: &[MoveReview]) -> impl IntoView {
         .collect_view()
 }
 
-fn css_class(class: MoveClass) -> &'static str {
+/// The CSS class of a move class, shared by the move list and the board badge.
+pub(crate) fn css_class(class: MoveClass) -> &'static str {
     match class {
         MoveClass::Great => "great",
         MoveClass::Best => "best",
@@ -278,7 +279,18 @@ pub fn GamePicker(#[prop(into)] api_base: String) -> impl IntoView {
                     view! {
                         <div class="opened-game">
                             <h2>{title}</h2>
-                            <crate::review::GameReview tree=(*tree).clone() />
+                            <crate::review::GameReview
+                                tree=(*tree).clone()
+                                classes=Signal::derive(move || match review.get() {
+                                    Some(Review::Done(reviews)) => {
+                                        reviews
+                                            .iter()
+                                            .filter_map(|r| r.class.map(|class| (r.node, class)))
+                                            .collect()
+                                    }
+                                    _ => std::collections::HashMap::new(),
+                                })
+                            />
                             <button
                                 class="analyse"
                                 disabled=running
