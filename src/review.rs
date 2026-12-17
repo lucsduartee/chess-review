@@ -380,8 +380,8 @@ fn spawn_evaluator(
     use futures::StreamExt;
     /// Depth of the position on screen: tens of milliseconds per position.
     const DEPTH: u32 = 12;
-    /// Engine lines shown as arrows.
-    const LINES: u32 = 3;
+    /// Only the engine's best line: its first move is the one arrow on the board.
+    const LINES: u32 = 1;
     const ENGINE_URL: &str = "engine/stockfish-19-lite-single.js";
     const ENGINE_TIMEOUT_MS: u32 = 30_000;
 

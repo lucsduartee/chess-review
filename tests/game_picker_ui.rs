@@ -275,3 +275,23 @@ async fn an_illegal_click_does_not_replay_the_slide() {
 
     assert_eq!(moving_style(&picker), None);
 }
+
+#[wasm_bindgen_test]
+async fn the_board_shows_only_the_best_move_arrow() {
+    // The test runner wraps `Worker` in a blob, which breaks Stockfish's own `.wasm` lookup.
+    js_sys::eval("globalThis.Worker = Worker.prototype.constructor").unwrap();
+    let picker = mount_picker();
+    search(&picker, "scholarsmate");
+    wait_for_text(&picker, "ul.games", "1-0").await;
+    find(&picker, "ul.games button.game").click();
+    wait_for_text(&picker, ".opened-game .moves", "Nf6").await;
+
+    for _ in 0..400 {
+        if picker.query_selector(".arrow.best").unwrap().is_some() {
+            break;
+        }
+        sleep(50).await;
+    }
+    let arrows = picker.query_selector_all("svg.board .arrow").unwrap();
+    assert_eq!(arrows.length(), 1);
+}
