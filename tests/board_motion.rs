@@ -164,3 +164,42 @@ async fn the_sliding_piece_is_drawn_over_the_others() {
         "drawn under other pieces on {covered:?}"
     );
 }
+
+fn piece_at(board: &HtmlElement, selector: &str) -> Option<(String, String)> {
+    board.query_selector(selector).unwrap().map(|piece| {
+        (
+            piece.get_attribute("x").unwrap_or_default(),
+            piece.get_attribute("y").unwrap_or_default(),
+        )
+    })
+}
+
+#[wasm_bindgen_test]
+async fn a_captured_piece_fades_out_forward_and_back_in_backward() {
+    let board = mount_board();
+    sleep(100).await;
+    // 8... Nxg4 is ply 16: the knight takes the pawn on g4 (column 6, row 4).
+    for _ in 0..16 {
+        press("ArrowRight");
+        sleep(20).await;
+    }
+    let g4 = Some(("6.5".to_string(), "4.7799997".to_string()));
+    assert_eq!(
+        piece_at(&board, "svg.board text.piece.captured"),
+        g4,
+        "ghost on g4"
+    );
+
+    press("ArrowLeft");
+    sleep(20).await;
+    assert_eq!(
+        piece_at(&board, "svg.board text.piece.captured"),
+        None,
+        "no ghost going back"
+    );
+    assert_eq!(
+        piece_at(&board, "svg.board text.piece.appearing"),
+        g4,
+        "pawn fades back in on g4"
+    );
+}

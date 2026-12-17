@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use futures::channel::mpsc::{self, UnboundedReceiver, UnboundedSender};
 use leptos::prelude::*;
-use shakmaty::{Color, Position, Square};
+use shakmaty::{Color, Piece, Position, Square};
 use wasm_bindgen::JsCast;
 
 use crate::analysis::{MoveClass, Score};
@@ -68,9 +68,18 @@ pub fn GameReview(
     // Leptos reuses the piece elements between steps: alternating the animation's name
     // restarts it even on an element that was already sliding.
     let odd_step = StoredValue::new(false);
-    let start_slide = move |next: Option<(Square, Square)>| {
+    // The piece a capture takes: going forward it fades out, going back it fades in.
+    let fade = RwSignal::new(None::<Fade>);
+    let start_slide = move |next: Option<(Square, Square)>, next_fade: Option<Fade>| {
         odd_step.update_value(|odd| *odd = !*odd);
+        fade.set(next_fade);
         motion.set(next);
+    };
+    let taken_by = move |node| {
+        tree.with_untracked(|tree| {
+            let before = tree.position(tree.parent(node)?);
+            board::captured(before.board(), tree.position(node).board(), before.turn())
+        })
     };
     let squares_of = move |node| {
         tree.with_untracked(|tree| tree.uci(node))
@@ -81,7 +90,7 @@ pub fn GameReview(
         let node = current.get_untracked();
         if let Some(parent) = tree.with_untracked(|tree| tree.parent(node)) {
             // Taking a move back slides its piece from `to` home to `from`.
-            start_slide(squares_of(node));
+            start_slide(squares_of(node), taken_by(node).map(|(at, _)| Fade::In(at)));
             selected.set(None);
             current.set(parent);
         }
@@ -90,7 +99,10 @@ pub fn GameReview(
         let next =
             tree.with_untracked(|tree| tree.children(current.get_untracked()).first().copied());
         if let Some(next) = next {
-            start_slide(squares_of(next).map(|(from, to)| (to, from)));
+            start_slide(
+                squares_of(next).map(|(from, to)| (to, from)),
+                taken_by(next).map(|(at, piece)| Fade::Out(at, piece)),
+            );
             selected.set(None);
             current.set(next);
         }
@@ -119,6 +131,7 @@ pub fn GameReview(
                 selected.set(None);
                 // Only ←/→ slide a piece; updating the tree redraws the pieces even when the move is illegal.
                 motion.set(None);
+                fade.set(None);
                 let uci =
                     tree.with_untracked(|tree| board::move_uci(tree.position(node), from, square));
                 // An illegal move leaves the tree and the position as they were.
@@ -243,15 +256,28 @@ pub fn GameReview(
             (file.is_some() || rank.is_some()).then(|| view! { {file} {rank} })
         })
         .collect_view();
-    let pieces = move || {
-        tree.with(|tree| {
-            let landing = motion.get_untracked().map(|(at, _)| at);
-            let mut placed: Vec<_> = tree.position(current.get()).board().iter().collect();
-            // SVG paints in document order: the sliding piece goes last, over the others.
-            placed.sort_by_key(|(square, _)| Some(*square) == landing);
-            placed
+    let pieces =
+        move || {
+            tree.with(|tree| {
+                let landing = motion.get_untracked().map(|(at, _)| at);
+                let parity = if odd_step.get_value() { "odd" } else { "even" };
+                let (ghost, appearing) = match fade.get_untracked() {
+                    Some(Fade::Out(at, piece)) => (Some((at, piece)), None),
+                    Some(Fade::In(at)) => (None, Some(at)),
+                    None => (None, None),
+                };
+                let mut placed: Vec<_> = tree.position(current.get()).board().iter().collect();
+                // SVG paints in document order: the sliding piece goes last, over the others.
+                placed.sort_by_key(|(square, _)| Some(*square) == landing);
+                // The taken piece is drawn first, under the piece that took it.
+                let ghost = ghost.map(|(square, piece)| (square, piece, "captured"));
+                ghost
                 .into_iter()
-                .map(|(square, piece)| {
+                .chain(placed.into_iter().map(|(square, piece)| {
+                    let state = if Some(square) == appearing { "appearing" } else { "" };
+                    (square, piece, state)
+                }))
+                .map(|(square, piece, state)| {
                     let (x, y) = board::square_xy(square);
                     let color = match piece.color {
                         Color::White => "piece white",
@@ -261,16 +287,15 @@ pub fn GameReview(
                     let slide =
                         motion
                             .get_untracked()
-                            .filter(|(at, _)| *at == square)
+                            .filter(|(at, _)| *at == square && state != "captured")
                             .map(|(_, from)| {
                                 let (fx, fy) = board::square_xy(from);
                                 (i16::from(fx) - i16::from(x), i16::from(fy) - i16::from(y))
                             });
-                    let class = if slide.is_some() {
-                        let parity = if odd_step.get_value() { "odd" } else { "even" };
-                        format!("{color} moving {parity}")
-                    } else {
-                        color.to_string()
+                    let class = match (slide.is_some(), state) {
+                        (true, _) => format!("{color} moving {parity}"),
+                        (false, "") => color.to_string(),
+                        (false, state) => format!("{color} {state} {parity}"),
                     };
                     let style = slide.map(|(dx, dy)| format!("--dx: {dx}px; --dy: {dy}px"));
                     // U+FE0E asks for the text glyph: iOS draws a bare ♟ as an emoji.
@@ -281,8 +306,8 @@ pub fn GameReview(
                     }
                 })
                 .collect_view()
-        })
-    };
+            })
+        };
     let arrows = move || {
         shown()
             .map(|eval| eval.arrows)
@@ -449,4 +474,12 @@ fn spawn_evaluator(
     _engine_failed: RwSignal<bool>,
 ) {
     // The engine runs in a browser Web Worker only.
+}
+
+#[derive(Clone, Copy)]
+enum Fade {
+    /// Going forward: the taken piece, drawn where it stood while it fades out.
+    Out(Square, Piece),
+    /// Going back: the square where the taken piece comes back.
+    In(Square),
 }

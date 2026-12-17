@@ -110,6 +110,15 @@
       .piece.moving.odd { animation-name: slide-odd; }
       @keyframes slide-even { from { transform: translate(var(--dx), var(--dy)); } }
       @keyframes slide-odd { from { transform: translate(var(--dx), var(--dy)); } }
+      /* a peça capturada some indo para frente e reaparece voltando; sem animação o fantasma fica invisível */
+      .piece.captured { opacity: 0; animation: fade-out-even 0.18s ease-out; }
+      .piece.captured.odd { animation-name: fade-out-odd; }
+      .piece.appearing { animation: fade-in-even 0.18s ease-out; }
+      .piece.appearing.odd { animation-name: fade-in-odd; }
+      @keyframes fade-out-even { from { opacity: 1; } }
+      @keyframes fade-out-odd { from { opacity: 1; } }
+      @keyframes fade-in-even { from { opacity: 0; } }
+      @keyframes fade-in-odd { from { opacity: 0; } }
       .square.last-move { fill: color-mix(in srgb, var(--amber) 38%, var(--light)); }
       .square.dark.last-move { fill: color-mix(in srgb, var(--amber) 45%, var(--dark)); }
       .badge circle { stroke: var(--slate); stroke-width: 0.03; }
