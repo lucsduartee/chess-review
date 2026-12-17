@@ -120,6 +120,13 @@ pub fn GameReview(
             current.set(next);
         }
     };
+    // A click on the move list jumps there: no slide, nothing selected.
+    let jump = move |node: NodeId| {
+        selected.set(None);
+        motion.set(Vec::new());
+        fade.set(None);
+        current.set(node);
+    };
     let keys = window_event_listener(leptos::ev::keydown, move |event| {
         if belongs_elsewhere(&event) {
             return;
@@ -346,6 +353,67 @@ pub fn GameReview(
             .collect_view()
     };
 
+    // The game's moves, one row per ply; the shown one is marked and kept in view.
+    let list = NodeRef::<leptos::html::Ol>::new();
+    let move_rows = main.with_value(|main| {
+        tree.with_untracked(|tree| {
+            main.iter()
+                .map(|&node| {
+                    let label = board::line_text(tree, &[node]);
+                    let class = move || classes.with(|classes| classes.get(&node).copied());
+                    view! {
+                        <li>
+                            <button
+                                class="ply"
+                                aria-current=move || (current.get() == node).then_some("true")
+                                title=move || class().map(MoveClass::name)
+                                on:click=move |_| jump(node)
+                            >
+                                {label}
+                                {move || {
+                                    class()
+                                        .map(|class| {
+                                            view! {
+                                                <span class=format!(
+                                                    "symbol {}",
+                                                    crate::game_picker::css_class(class),
+                                                )>{class.symbol()}</span>
+                                            }
+                                        })
+                                }}
+                            </button>
+                        </li>
+                    }
+                })
+                .collect_view()
+        })
+    });
+    // Scrolls the list, never the page, by the least that shows the current row.
+    Effect::new(move |_| {
+        let node = current.get();
+        let Some(list) = list.get() else {
+            return;
+        };
+        let Some(index) = main.with_value(|main| main.iter().position(|id| *id == node)) else {
+            list.set_scroll_top(0);
+            return;
+        };
+        let Some(row) = list
+            .query_selector(&format!("li:nth-child({})", index + 1))
+            .ok()
+            .flatten()
+            .and_then(|row| row.dyn_into::<web_sys::HtmlElement>().ok())
+        else {
+            return;
+        };
+        let (top, bottom) = (row.offset_top(), row.offset_top() + row.offset_height());
+        if top < list.scroll_top() {
+            list.set_scroll_top(top);
+        } else if bottom > list.scroll_top() + list.client_height() {
+            list.set_scroll_top(bottom - list.client_height());
+        }
+    });
+
     view! {
         <div class="review">
             <div class="eval" data-fen=move || shown().map(|_| fen()).unwrap_or_default()>
@@ -392,6 +460,9 @@ pub fn GameReview(
                 </div>
                 <p class="variation">{variation_text}</p>
             </div>
+            <ol class="move-list" node_ref=list>
+                {move_rows}
+            </ol>
         </div>
     }
 }
