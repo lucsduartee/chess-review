@@ -534,30 +534,61 @@ pub fn GameReview(
             let &(_, x, y) = spots.iter().find(|spot| spot.0 == node)?;
             Some(view! { <circle class="marker" cx=x cy=y r="5" /> })
         };
-        let dots = points
-            .into_iter()
-            .map(|(ply, node, score)| {
-                let class = move || {
-                    let class = classes.with(|classes| classes.get(&node).copied());
-                    format!("ply {}", class.map_or("", crate::game_picker::css_class))
-                };
+        // The whole column is the click target, a point alone being a few pixels on a phone;
+        // the columns go under every point, so a wide point never loses its own tap.
+        let columns = points
+            .iter()
+            .map(|&(ply, node, _)| {
                 let x = ply as f64 * step;
-                // The whole column is the click target: a point alone is a few pixels on a phone.
                 view! {
-                    <g class="ply-column" on:click=move |_| jump(node)>
-                        <rect class="hit" x=x - step / 2.0 y="0" width=step height="100" />
-                        <circle
-                            class=class
-                            data-ply=ply
-                            cx=x
-                            cy=height(score)
-                            r="2.5"
-                            aria-current=move || (current.get() == node).then_some("true")
-                        />
-                    </g>
+                    <rect
+                        class="hit"
+                        x=x - step / 2.0
+                        y="0"
+                        width=step
+                        height="100"
+                        on:click=move |_| jump(node)
+                    />
                 }
             })
             .collect_view();
+        // Error points are drawn bigger, so they go last: a neighbour never covers them.
+        let dots = move || {
+            let mut points = points.clone();
+            points.sort_by_key(|&(_, node, _)| {
+                classes.with(|classes| {
+                    matches!(
+                        classes.get(&node),
+                        Some(
+                            MoveClass::Inaccuracy
+                                | MoveClass::Mistake
+                                | MoveClass::Blunder
+                                | MoveClass::Miss
+                        )
+                    )
+                })
+            });
+            points
+                .into_iter()
+                .map(|(ply, node, score)| {
+                    let class = move || {
+                        let class = classes.with(|classes| classes.get(&node).copied());
+                        format!("ply {}", class.map_or("", crate::game_picker::css_class))
+                    };
+                    view! {
+                        <circle
+                            class=class
+                            data-ply=ply
+                            cx=ply as f64 * step
+                            cy=height(score)
+                            r="2.5"
+                            aria-current=move || (current.get() == node).then_some("true")
+                            on:click=move |_| jump(node)
+                        />
+                    }
+                })
+                .collect_view()
+        };
         Some(view! {
             <svg
                 class="eval-chart"
@@ -567,6 +598,7 @@ pub fn GameReview(
             >
                 <line class="midline" x1="0" y1="50" x2=CHART_WIDTH y2="50" />
                 <polyline class="eval-line" points=line />
+                {columns}
                 {dots}
                 {marker}
             </svg>
