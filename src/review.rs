@@ -487,9 +487,10 @@ pub fn GameReview(
 
     // The fork below the board: one chip per manual move, plus the way back and a restart.
     let fork_panel = move || {
+        // Only the fork redraws the panel: a node's label never changes as the tree grows.
         let line = fork.get();
-        let branch = tree.with(|tree| tree.parent(*line.first()?))?;
-        let chips = tree.with(|tree| {
+        let branch = tree.with_untracked(|tree| tree.parent(*line.first()?))?;
+        let chips = tree.with_untracked(|tree| {
             line.iter()
                 .map(|&node| {
                     let label = board::line_text(tree, &[node]);
@@ -587,7 +588,8 @@ pub fn GameReview(
     }
 }
 
-/// The child of `from` on the way to `leaf`, when `from` is one of `leaf`'s ancestors.
+/// The child of `from` on the way to `leaf`, when `from` is one of `leaf`'s ancestors;
+/// `None` at `leaf` itself, so → stops at the end of the line.
 fn next_toward(tree: &MoveTree, from: NodeId, leaf: NodeId) -> Option<NodeId> {
     let mut at = leaf;
     loop {
