@@ -502,7 +502,6 @@ pub fn GameReview(
         }
     });
 
-    // The fork below the board: one chip per manual move, plus the way back and a restart.
     // The game's eval after "Analisar": one point per main-line position, White up, level in
     // the middle. Expected points, as the bar: a fixed scale where a mate sits on the edge.
     let chart = move || {
@@ -525,6 +524,16 @@ pub fn GameReview(
             .map(|&(ply, _, score)| format!("{:.2},{:.2}", ply as f64 * step, height(score)))
             .collect::<Vec<_>>()
             .join(" ");
+        // Where the shown ply sits, if it is on the game: the marker is drawn over every point.
+        let spots: Vec<(NodeId, f64, f64)> = points
+            .iter()
+            .map(|&(ply, node, score)| (node, ply as f64 * step, height(score)))
+            .collect();
+        let marker = move || {
+            let node = current.get();
+            let &(_, x, y) = spots.iter().find(|spot| spot.0 == node)?;
+            Some(view! { <circle class="marker" cx=x cy=y r="5" /> })
+        };
         let dots = points
             .into_iter()
             .map(|(ply, node, score)| {
@@ -532,15 +541,20 @@ pub fn GameReview(
                     let class = classes.with(|classes| classes.get(&node).copied());
                     format!("ply {}", class.map_or("", crate::game_picker::css_class))
                 };
+                let x = ply as f64 * step;
+                // The whole column is the click target: a point alone is a few pixels on a phone.
                 view! {
-                    <circle
-                        class=class
-                        data-ply=ply
-                        cx=ply as f64 * step
-                        cy=height(score)
-                        aria-current=move || (current.get() == node).then_some("true")
-                        on:click=move |_| jump(node)
-                    />
+                    <g class="ply-column" on:click=move |_| jump(node)>
+                        <rect class="hit" x=x - step / 2.0 y="0" width=step height="100" />
+                        <circle
+                            class=class
+                            data-ply=ply
+                            cx=x
+                            cy=height(score)
+                            r="2.5"
+                            aria-current=move || (current.get() == node).then_some("true")
+                        />
+                    </g>
                 }
             })
             .collect_view();
@@ -554,10 +568,12 @@ pub fn GameReview(
                 <line class="midline" x1="0" y1="50" x2=CHART_WIDTH y2="50" />
                 <polyline class="eval-line" points=line />
                 {dots}
+                {marker}
             </svg>
         })
     };
 
+    // The fork below the board: one chip per manual move, plus the way back and a restart.
     let fork_panel = move || {
         // Only the fork redraws the panel: a node's label never changes as the tree grows.
         let line = fork.get();

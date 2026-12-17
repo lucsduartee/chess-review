@@ -163,14 +163,15 @@
       button.analyse { margin-top: 1rem; }
       .analysis-status { margin: 0.5rem 0; color: var(--muted); }
       .analysis-status:empty { display: none; }
-      /* o caminho manual: um botão por lance, o atual em verde como no rascunho */
       /* gráfico da avaliação: brancas em cima, igualdade no meio, mate na borda */
       .eval-chart { display: block; width: 100%; height: auto; margin-top: 0.75rem; background: var(--panel); border-radius: 6px; overflow: visible; }
       .eval-chart .midline { stroke: var(--line); stroke-width: 1; }
       .eval-chart .eval-line { fill: none; stroke: var(--light); stroke-width: 1.5; stroke-linejoin: round; }
       circle.ply { r: 2.5px; fill: currentColor; color: var(--muted); cursor: pointer; }
       circle.ply.inaccuracy, circle.ply.mistake, circle.ply.blunder, circle.ply.miss { r: 4px; }
-      circle.ply[aria-current="true"] { r: 5px; stroke: var(--amber); stroke-width: 2px; }
+      .eval-chart .hit { fill: transparent; pointer-events: all; cursor: pointer; }
+      .eval-chart .marker { fill: none; stroke: var(--amber); stroke-width: 2px; pointer-events: none; }
+      /* o caminho manual: um botão por lance, o atual em verde como no rascunho */
       .fork { margin-top: 0.75rem; padding: 0.6rem; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
       .fork-head { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem; }
       .fork-title { font-weight: 600; color: var(--win); margin-right: auto; }
