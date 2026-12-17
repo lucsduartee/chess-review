@@ -298,10 +298,7 @@ async fn an_illegal_click_does_not_replay_the_slide() {
     wait_for_text(&picker, "ul.games", "1-0").await;
     find(&picker, "ul.games button.game").click();
     wait_for_text(&picker, ".opened-game .moves", "Nf6").await;
-    press("ArrowRight");
-    sleep(50).await;
-
-    // Counts the animations that start from here on: the slide must not play again.
+    // Counts the animations that start: the → slide must, the illegal click must not.
     let starts = std::rc::Rc::new(std::cell::Cell::new(0));
     let counter = std::rc::Rc::clone(&starts);
     let listener =
@@ -310,6 +307,13 @@ async fn an_illegal_click_does_not_replay_the_slide() {
         .add_event_listener_with_callback("animationstart", listener.as_ref().unchecked_ref())
         .unwrap();
     listener.forget();
+    press("ArrowRight");
+    sleep(300).await;
+    assert!(
+        starts.get() > 0,
+        "the → slide animates, so a replay would show"
+    );
+    starts.set(0);
 
     // Black's king, then an empty square it cannot reach: e8e6 is illegal.
     click_square(&picker, "e8");
