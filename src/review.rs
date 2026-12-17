@@ -37,6 +37,9 @@ pub fn GameReview(
     /// The class of each analysed move, empty before "Analisar".
     #[prop(into)]
     classes: Signal<HashMap<NodeId, MoveClass>>,
+    /// White's eval of each main-line position, root included, empty before "Analisar".
+    #[prop(optional, into)]
+    scores: Signal<HashMap<NodeId, Score>>,
 ) -> impl IntoView {
     // The game as opened: a move played at its end is a variation, not a longer main line.
     let main = StoredValue::new(tree.mainline());
@@ -499,6 +502,109 @@ pub fn GameReview(
         }
     });
 
+    // The game's eval after "Analisar": one point per main-line position, White up, level in
+    // the middle. Expected points, as the bar: a fixed scale where a mate sits on the edge.
+    let chart = move || {
+        let plies: Vec<NodeId> =
+            main.with_value(|main| std::iter::once(root).chain(main.iter().copied()).collect());
+        let points: Vec<(usize, NodeId, Score)> = scores.with(|scores| {
+            plies
+                .iter()
+                .enumerate()
+                .filter_map(|(ply, node)| Some((ply, *node, *scores.get(node)?)))
+                .collect()
+        });
+        if points.is_empty() {
+            return None;
+        }
+        let step = CHART_WIDTH / plies.len().saturating_sub(1).max(1) as f64;
+        let height = |score: Score| 100.0 * (1.0 - board::white_share(score));
+        let line = points
+            .iter()
+            .map(|&(ply, _, score)| format!("{:.2},{:.2}", ply as f64 * step, height(score)))
+            .collect::<Vec<_>>()
+            .join(" ");
+        // Where the shown ply sits, if it is on the game: the marker is drawn over every point.
+        let spots: Vec<(NodeId, f64, f64)> = points
+            .iter()
+            .map(|&(ply, node, score)| (node, ply as f64 * step, height(score)))
+            .collect();
+        let marker = move || {
+            let node = current.get();
+            let &(_, x, y) = spots.iter().find(|spot| spot.0 == node)?;
+            Some(view! { <circle class="marker" cx=x cy=y r="5" /> })
+        };
+        // The whole column is the click target, a point alone being a few pixels on a phone;
+        // the columns go under every point, so a wide point never loses its own tap.
+        let columns = points
+            .iter()
+            .map(|&(ply, node, _)| {
+                let x = ply as f64 * step;
+                view! {
+                    <rect
+                        class="hit"
+                        x=x - step / 2.0
+                        y="0"
+                        width=step
+                        height="100"
+                        on:click=move |_| jump(node)
+                    />
+                }
+            })
+            .collect_view();
+        // Error points are drawn bigger, so they go last: a neighbour never covers them.
+        let dots = move || {
+            let mut points = points.clone();
+            points.sort_by_key(|&(_, node, _)| {
+                classes.with(|classes| {
+                    matches!(
+                        classes.get(&node),
+                        Some(
+                            MoveClass::Inaccuracy
+                                | MoveClass::Mistake
+                                | MoveClass::Blunder
+                                | MoveClass::Miss
+                        )
+                    )
+                })
+            });
+            points
+                .into_iter()
+                .map(|(ply, node, score)| {
+                    let class = move || {
+                        let class = classes.with(|classes| classes.get(&node).copied());
+                        format!("ply {}", class.map_or("", crate::game_picker::css_class))
+                    };
+                    view! {
+                        <circle
+                            class=class
+                            data-ply=ply
+                            cx=ply as f64 * step
+                            cy=height(score)
+                            r="2.5"
+                            aria-current=move || (current.get() == node).then_some("true")
+                            on:click=move |_| jump(node)
+                        />
+                    }
+                })
+                .collect_view()
+        };
+        Some(view! {
+            <svg
+                class="eval-chart"
+                viewBox=format!("0 0 {CHART_WIDTH} 100")
+                role="img"
+                aria-label="Avaliação por lance"
+            >
+                <line class="midline" x1="0" y1="50" x2=CHART_WIDTH y2="50" />
+                <polyline class="eval-line" points=line />
+                {columns}
+                {dots}
+                {marker}
+            </svg>
+        })
+    };
+
     // The fork below the board: one chip per manual move, plus the way back and a restart.
     let fork_panel = move || {
         // Only the fork redraws the panel: a node's label never changes as the tree grows.
@@ -604,6 +710,7 @@ pub fn GameReview(
                     <button class="next" on:click=move |_| forward()>"›"</button>
                 </div>
                 <p class="variation">{variation_text}</p>
+                {chart}
                 {fork_panel}
             </div>
             <ol class="move-list" node_ref=list>
@@ -648,6 +755,9 @@ fn belongs_elsewhere(event: &web_sys::KeyboardEvent) -> bool {
         .flatten()
         .is_some()
 }
+
+/// Width of the eval chart's viewBox; its height is 100, one unit per point of share.
+const CHART_WIDTH: f64 = 400.0;
 
 #[cfg(target_arch = "wasm32")]
 fn spawn_evaluator(
