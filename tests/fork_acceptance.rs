@@ -243,7 +243,7 @@ async fn returning_to_the_game_keeps_the_fork_and_its_chips_jump() {
         .unwrap();
     assert_eq!(
         marked.text_content().unwrap().trim(),
-        "2... ".to_string() + tree.san(main[3]).unwrap()
+        tree.san(main[3]).unwrap()
     );
     assert_eq!(chips(&container).len(), 1, "the fork stays");
     step("ArrowRight").await;
