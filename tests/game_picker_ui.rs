@@ -83,22 +83,33 @@ async fn analysing_an_opened_game_marks_the_blunder() {
     search(&picker, "scholarsmate");
     wait_for_text(&picker, "ul.games", "1-0").await;
     find(&picker, "ul.games button.game").click();
-    wait_for_text(&picker, ".opened-game .moves", "Nf6").await;
+    wait_for_text(&picker, ".opened-game ol.move-list", "Nf6").await;
 
     find(&picker, ".opened-game button.analyse").click();
 
-    let moves = wait_for_text(&picker, ".opened-game .moves", "Nf6??").await;
+    wait_for_text(&picker, ".opened-game ol.move-list", "Nf6??").await;
 
-    assert!(moves.starts_with("1. e4"), "{moves}");
-    for numbered in [" 2. Qh5", " 3. Bc4", " 4. Qxf7#"] {
-        assert!(moves.contains(numbered), "{numbered} missing in {moves}");
+    let rows = picker
+        .query_selector_all(".opened-game ol.move-list button.ply")
+        .unwrap();
+    let row = |index: u32| rows.get(index).unwrap().text_content().unwrap();
+    for (index, numbered) in [(0, "1. e4"), (2, "2. Qh5"), (4, "3. Bc4"), (6, "4. Qxf7#")] {
+        assert!(
+            row(index).starts_with(numbered),
+            "{numbered} in {}",
+            row(index)
+        );
     }
-    let blunder = find(&picker, ".opened-game .moves .move.blunder");
-    assert_eq!(blunder.text_content().as_deref(), Some("Nf6??"));
-    assert_eq!(blunder.title(), "Erro grave");
+    let blunder = find(&picker, ".opened-game ol.move-list .symbol.blunder");
+    assert_eq!(blunder.text_content().as_deref(), Some("??"));
+    let blunder_row = find(
+        &picker,
+        ".opened-game ol.move-list button.ply[title=\"Erro grave\"]",
+    );
+    assert_eq!(blunder_row.text_content().as_deref(), Some("3... Nf6??"));
     assert_eq!(
         picker
-            .query_selector_all(".opened-game .moves .move")
+            .query_selector_all(".opened-game ol.move-list .symbol")
             .unwrap()
             .length(),
         7
@@ -112,7 +123,7 @@ async fn arrow_keys_with_a_modifier_stay_with_the_browser() {
     search(&picker, "scholarsmate");
     wait_for_text(&picker, "ul.games", "1-0").await;
     find(&picker, "ul.games button.game").click();
-    wait_for_text(&picker, ".opened-game .moves", "Nf6").await;
+    wait_for_text(&picker, ".opened-game ol.move-list", "Nf6").await;
     let board_fen = || {
         picker
             .query_selector("svg.board")
@@ -151,7 +162,7 @@ async fn the_eval_bar_tells_its_score_to_screen_readers() {
     search(&picker, "scholarsmate");
     wait_for_text(&picker, "ul.games", "1-0").await;
     find(&picker, "ul.games button.game").click();
-    wait_for_text(&picker, ".opened-game .moves", "Nf6").await;
+    wait_for_text(&picker, ".opened-game ol.move-list", "Nf6").await;
 
     // A meter hides its children from assistive technology, so the score goes in aria-valuetext.
     let bar = find(&picker, ".eval-bar");
@@ -169,7 +180,7 @@ async fn coordinates_sit_on_rank_1_and_file_a_and_pieces_ask_for_text_glyphs() {
     search(&picker, "scholarsmate");
     wait_for_text(&picker, "ul.games", "1-0").await;
     find(&picker, "ul.games button.game").click();
-    wait_for_text(&picker, ".opened-game .moves", "Nf6").await;
+    wait_for_text(&picker, ".opened-game ol.move-list", "Nf6").await;
 
     let coord = |label: &str| {
         let all = picker.query_selector_all("svg.board text.coord").unwrap();
@@ -240,7 +251,7 @@ async fn the_moved_piece_slides_from_its_origin_both_ways() {
     search(&picker, "scholarsmate");
     wait_for_text(&picker, "ul.games", "1-0").await;
     find(&picker, "ul.games button.game").click();
-    wait_for_text(&picker, ".opened-game .moves", "Nf6").await;
+    wait_for_text(&picker, ".opened-game ol.move-list", "Nf6").await;
 
     // 1. e4: the pawn lands on e4 and starts two squares lower, on e2.
     press("ArrowRight");
@@ -297,7 +308,7 @@ async fn an_illegal_click_does_not_replay_the_slide() {
     search(&picker, "scholarsmate");
     wait_for_text(&picker, "ul.games", "1-0").await;
     find(&picker, "ul.games button.game").click();
-    wait_for_text(&picker, ".opened-game .moves", "Nf6").await;
+    wait_for_text(&picker, ".opened-game ol.move-list", "Nf6").await;
     // Counts the animations that start: the → slide must, the illegal click must not.
     let starts = std::rc::Rc::new(std::cell::Cell::new(0));
     let counter = std::rc::Rc::clone(&starts);
@@ -331,7 +342,7 @@ async fn the_board_shows_only_the_best_move_arrow() {
     search(&picker, "scholarsmate");
     wait_for_text(&picker, "ul.games", "1-0").await;
     find(&picker, "ul.games button.game").click();
-    wait_for_text(&picker, ".opened-game .moves", "Nf6").await;
+    wait_for_text(&picker, ".opened-game ol.move-list", "Nf6").await;
 
     for _ in 0..400 {
         if picker.query_selector(".arrow.best").unwrap().is_some() {

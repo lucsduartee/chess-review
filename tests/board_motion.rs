@@ -381,7 +381,7 @@ async fn after_a_restart_the_arrow_never_reaches_the_dropped_fork() {
     play_by_click(&board, &manual_move(&tree, last)).await;
     click(
         &board
-            .query_selector("section.fork button.restart")
+            .query_selector(".nav button.restart")
             .unwrap()
             .unwrap(),
     );

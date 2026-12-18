@@ -613,7 +613,7 @@ pub fn GameReview(
         })
     };
 
-    // The fork below the board: one chip per manual move, plus the way back and a restart.
+    // The fork below the board: one chip per manual move, plus the way back to the game.
     let fork_panel = move || {
         // Only the fork redraws the panel: a node's label never changes as the tree grows.
         let line = fork.get();
@@ -656,15 +656,6 @@ pub fn GameReview(
                     <span class="fork-title">"Fork"</span>
                     <button class="fork-exit" on:click=move |_| jump(branch)>
                         "Voltar à partida"
-                    </button>
-                    <button
-                        class="restart"
-                        on:click=move |_| {
-                            fork.set(Vec::new());
-                            jump(tree.with_untracked(MoveTree::root));
-                        }
-                    >
-                        "Reiniciar partida"
                     </button>
                 </div>
                 <ol class="fork-moves">{chips}</ol>
@@ -716,6 +707,15 @@ pub fn GameReview(
                     <button class="prev" on:click=move |_| back()>"‹"</button>
                     <span class="position">{position_text}</span>
                     <button class="next" on:click=move |_| forward()>"›"</button>
+                    <button
+                        class="restart"
+                        on:click=move |_| {
+                            fork.set(Vec::new());
+                            jump(tree.with_untracked(MoveTree::root));
+                        }
+                    >
+                        "Reiniciar partida"
+                    </button>
                 </div>
                 <p class="variation">{variation_text}</p>
                 {chart}

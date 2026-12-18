@@ -46,11 +46,11 @@ async fn lists_the_most_recent_month_and_opens_the_chosen_game() {
         .collect();
     let newest = standard.last().unwrap();
     let opened = pgn::import(newest["pgn"].as_str().unwrap()).unwrap();
-    let first_moves = format!(
-        "1. {} {}",
-        opened.san(opened.mainline()[0]).unwrap(),
-        opened.san(opened.mainline()[1]).unwrap()
-    );
+    // The side list numbers each row on its own: `1. e4`, then `1... e5`.
+    let first_rows = [
+        format!("1. {}", opened.san(opened.mainline()[0]).unwrap()),
+        format!("1... {}", opened.san(opened.mainline()[1]).unwrap()),
+    ];
     leptos::mount::mount_to_body(|| view! { <GamePicker api_base=API_BASE /> });
 
     let input: HtmlInputElement = wait_for("input.username")
@@ -82,10 +82,9 @@ async fn lists_the_most_recent_month_and_opens_the_chosen_game() {
 
     first.click();
 
-    let moves = wait_for(".opened-game .moves").await.get(0).unwrap();
-    let text = moves.text_content().unwrap();
-    assert!(
-        text.starts_with(&first_moves),
-        "{text:?} should start with {first_moves:?}"
-    );
+    let rows = wait_for(".opened-game ol.move-list button.ply").await;
+    for (index, row) in first_rows.iter().enumerate() {
+        let text = rows.get(index as u32).unwrap().text_content().unwrap();
+        assert_eq!(&text, row, "row {index}");
+    }
 }

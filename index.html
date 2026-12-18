@@ -155,12 +155,16 @@
       .arrow { stroke: var(--amber); stroke-width: 0.1; stroke-linecap: round; opacity: 0.55; pointer-events: none; }
       .arrow.best { stroke-width: 0.17; opacity: 0.9; }
       #arrowhead path { fill: var(--amber); }
-      .nav { display: flex; gap: 0.5rem; align-items: center; margin-top: 0.6rem; }
+      /* sem espaço (celular) o "Reiniciar partida" desce para a linha de baixo; a largura mínima
+         fixa do rótulo faz essa quebra depender só da largura, nunca do lance mostrado */
+      .nav { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.6rem; }
       .nav button { width: 2.75rem; padding: 0.35rem 0; font-size: 1.15rem; line-height: 1; }
-      .position { flex: 1; text-align: center; font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--muted); }
+      .nav button.restart { width: auto; padding: 0.35rem 0.6rem; font-size: 0.85rem; white-space: nowrap; }
+      .position { flex: 1 1 7rem; min-width: 7rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--muted); }
       .variation { margin: 0.4rem 0 0; color: var(--muted); font-size: 0.9rem; }
       .variation:not(:empty)::before { content: "Variante: "; color: var(--amber); }
-      button.analyse { margin-top: 1rem; }
+      /* no celular (uma coluna) o "Analisar" vai de ponta a ponta; com duas colunas volta ao tamanho do texto */
+      button.analyse { margin-top: 1rem; width: 100%; }
       .analysis-status { margin: 0.5rem 0; color: var(--muted); }
       .analysis-status:empty { display: none; }
       /* gráfico da avaliação: brancas em cima, igualdade no meio, mate na borda */
@@ -182,21 +186,14 @@
       .fork-move .symbol { margin-left: auto; font-weight: 700; }
       /* no chip verde o símbolo ganha fundo escuro para a cor da classe continuar legível */
       .fork-move[aria-current="true"] .symbol { background: var(--slate); border-radius: 3px; padding: 0 0.25rem; }
-      .moves {
-        margin: 0.75rem 0 0; padding: 0.9rem 1rem; max-width: calc(var(--board) + var(--bar) + var(--gap));
-        background: var(--panel); border-radius: 6px; line-height: 1.9; font-variant-numeric: tabular-nums;
-        /* partidas longas rolam aqui dentro em vez de esticar a página */
-        max-height: 8rem; overflow-y: auto;
-      }
-      .move { font-weight: 600; }
-      .move.great, .symbol.great, circle.ply.great { color: #6DB8DE; }
-      .move.best, .symbol.best, circle.ply.best { color: var(--win); }
-      .move.excellent, .symbol.excellent, circle.ply.excellent { color: #A3CB95; }
-      .move.good, .symbol.good, circle.ply.good { color: #C2D1BC; }
-      .move.inaccuracy, .symbol.inaccuracy, circle.ply.inaccuracy { color: #E8CB6A; }
-      .move.mistake, .symbol.mistake, circle.ply.mistake { color: #E89A52; }
-      .move.blunder, .symbol.blunder, circle.ply.blunder { color: var(--loss); }
-      .move.miss, .symbol.miss, circle.ply.miss { color: #DE86B0; }
+      .symbol.great, circle.ply.great { color: #6DB8DE; }
+      .symbol.best, circle.ply.best { color: var(--win); }
+      .symbol.excellent, circle.ply.excellent { color: #A3CB95; }
+      .symbol.good, circle.ply.good { color: #C2D1BC; }
+      .symbol.inaccuracy, circle.ply.inaccuracy { color: #E8CB6A; }
+      .symbol.mistake, circle.ply.mistake { color: #E89A52; }
+      .symbol.blunder, circle.ply.blunder { color: var(--loss); }
+      .symbol.miss, circle.ply.miss { color: #DE86B0; }
 
       @media (min-width: 900px) {
         :root { --board: min(calc(100vw - 5rem - 20rem - 2.5rem - var(--bar) - var(--gap)), 34rem, calc(100vh - 13rem)); }
@@ -205,6 +202,7 @@
         .game-picker > form, .game-picker > .status, .game-picker > .games { grid-column: 1; }
         .game-picker > .opened-game { grid-column: 2; grid-row: 1 / span 3; }
         .games { max-height: calc(100vh - 13rem); overflow-y: auto; }
+        button.analyse { width: auto; }
       }
       /* a lista de lances só vira coluna quando sobra largura: antes disso fica embaixo e o tabuleiro não encolhe */
       @media (min-width: 1100px) {

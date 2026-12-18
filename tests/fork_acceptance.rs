@@ -311,7 +311,7 @@ async fn restart_goes_back_to_the_start_and_drops_the_fork() {
     let main = tree.mainline();
     open_fork(&container, &tree).await;
     click_square(&container, "a2").await;
-    click(&button(&container, "section.fork button.restart"));
+    click(&button(&container, ".nav button.restart"));
     sleep(30).await;
     assert_eq!(fen(&container), tree.fen(tree.root()));
     assert!(container.query_selector("section.fork").unwrap().is_none());
