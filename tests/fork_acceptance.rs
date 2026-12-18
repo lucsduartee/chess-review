@@ -229,10 +229,10 @@ async fn a_manual_move_opens_a_fork_that_the_arrows_follow() {
 }
 
 #[wasm_bindgen_test]
-async fn returning_to_the_game_keeps_the_fork_and_its_chips_jump() {
+async fn returning_to_the_game_drops_the_fork() {
     let (container, tree) = mount().await;
     let main = tree.mainline();
-    let (played, first) = open_fork(&container, &tree).await;
+    open_fork(&container, &tree).await;
 
     click(&button(&container, "section.fork button.fork-exit"));
     sleep(30).await;
@@ -245,18 +245,13 @@ async fn returning_to_the_game_keeps_the_fork_and_its_chips_jump() {
         marked.text_content().unwrap().trim(),
         tree.san(main[3]).unwrap()
     );
-    assert_eq!(chips(&container).len(), 1, "the fork stays");
+    assert_eq!(chips(&container).len(), 0, "the fork is gone");
     step("ArrowRight").await;
     assert_eq!(
         fen(&container),
         tree.fen(main[4]),
         "→ follows the game again"
     );
-
-    click(&button(&container, "section.fork button.fork-move"));
-    sleep(30).await;
-    assert_eq!(fen(&container), played.fen(first));
-    assert_eq!(current_chip(&container), Some(0));
 }
 
 #[wasm_bindgen_test]
@@ -293,7 +288,7 @@ async fn a_new_manual_move_replaces_the_rest_of_the_fork_or_the_whole_fork() {
 }
 
 #[wasm_bindgen_test]
-async fn playing_the_game_move_keeps_the_fork() {
+async fn playing_the_game_move_after_leaving_opens_no_fork() {
     let (container, tree) = mount().await;
     let main = tree.mainline();
     open_fork(&container, &tree).await;
@@ -301,7 +296,7 @@ async fn playing_the_game_move_keeps_the_fork() {
     sleep(30).await;
     click_move(&container, &tree.uci(main[4]).unwrap()).await;
     assert_eq!(fen(&container), tree.fen(main[4]));
-    assert_eq!(chips(&container).len(), 1, "the fork is still there");
+    assert_eq!(chips(&container).len(), 0, "the game's move opens no fork");
     assert_eq!(current_chip(&container), None);
 }
 
@@ -335,4 +330,36 @@ async fn a_fork_position_is_evaluated() {
         sleep(50).await;
     }
     panic!("the fork position was never evaluated");
+}
+
+#[wasm_bindgen_test]
+async fn a_manual_move_elsewhere_replaces_a_live_fork() {
+    let (container, tree) = mount().await;
+    let main = tree.mainline();
+    open_fork(&container, &tree).await;
+    // ← keeps the fork, so this move meets a live one.
+    step("ArrowLeft").await;
+    step("ArrowLeft").await;
+    step("ArrowLeft").await;
+    assert_eq!(fen(&container), tree.fen(main[1]));
+    let elsewhere = other_move(&tree, main[1], &tree.uci(main[2]).unwrap());
+    click_move(&container, &elsewhere).await;
+    assert_eq!(chips(&container).len(), 1);
+    assert_eq!(current_chip(&container), Some(0));
+}
+
+#[wasm_bindgen_test]
+async fn playing_the_game_move_from_the_branch_keeps_the_fork() {
+    let (container, tree) = mount().await;
+    let main = tree.mainline();
+    open_fork(&container, &tree).await;
+    step("ArrowLeft").await;
+    click_move(&container, &tree.uci(main[4]).unwrap()).await;
+    assert_eq!(fen(&container), tree.fen(main[4]));
+    assert_eq!(
+        chips(&container).len(),
+        1,
+        "the game's own move leaves the fork alone"
+    );
+    assert_eq!(current_chip(&container), None);
 }
