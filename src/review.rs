@@ -167,8 +167,12 @@ pub fn GameReview(
             advance(next);
         }
     };
-    // A click on the move list jumps there: no slide, nothing selected.
+    // A click on the move list, the chart or a chip jumps there: no slide, nothing selected.
+    // Landing on the game (list, chart, "Voltar à partida", restart) drops the fork.
     let jump = move |node: NodeId| {
+        if on_game(node) {
+            fork.set(Vec::new());
+        }
         in_fork.set(false);
         selected.set(None);
         motion.set(Vec::new());
