@@ -46,10 +46,10 @@ async fn lists_the_most_recent_month_and_opens_the_chosen_game() {
         .collect();
     let newest = standard.last().unwrap();
     let opened = pgn::import(newest["pgn"].as_str().unwrap()).unwrap();
-    // The side list numbers each row on its own: `1. e4`, then `1... e5`.
+    // The side list writes the move number once per row; each cell holds the SAN.
     let first_rows = [
-        format!("1. {}", opened.san(opened.mainline()[0]).unwrap()),
-        format!("1... {}", opened.san(opened.mainline()[1]).unwrap()),
+        opened.san(opened.mainline()[0]).unwrap().to_string(),
+        opened.san(opened.mainline()[1]).unwrap().to_string(),
     ];
     leptos::mount::mount_to_body(|| view! { <GamePicker api_base=API_BASE /> });
 

@@ -93,7 +93,7 @@ async fn analysing_an_opened_game_marks_the_blunder() {
         .query_selector_all(".opened-game ol.move-list button.ply")
         .unwrap();
     let row = |index: u32| rows.get(index).unwrap().text_content().unwrap();
-    for (index, numbered) in [(0, "1. e4"), (2, "2. Qh5"), (4, "3. Bc4"), (6, "4. Qxf7#")] {
+    for (index, numbered) in [(0, "e4"), (2, "Qh5"), (4, "Bc4"), (6, "Qxf7#")] {
         assert!(
             row(index).starts_with(numbered),
             "{numbered} in {}",
@@ -106,7 +106,7 @@ async fn analysing_an_opened_game_marks_the_blunder() {
         &picker,
         ".opened-game ol.move-list button.ply[title=\"Erro grave\"]",
     );
-    assert_eq!(blunder_row.text_content().as_deref(), Some("3... Nf6??"));
+    assert_eq!(blunder_row.text_content().as_deref(), Some("Nf6??"));
     assert_eq!(
         picker
             .query_selector_all(".opened-game ol.move-list .symbol")

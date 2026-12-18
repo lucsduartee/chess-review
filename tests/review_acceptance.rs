@@ -173,10 +173,5 @@ async fn an_alternative_move_becomes_an_evaluated_variation() {
     let rows: Vec<String> = (0..rows.length())
         .map(|index| rows.get(index).unwrap().text_content().unwrap())
         .collect();
-    assert_eq!(
-        rows,
-        [
-            "1. e4", "1... e5", "2. Qh5", "2... Nc6", "3. Bc4", "3... Nf6", "4. Qxf7#"
-        ]
-    );
+    assert_eq!(rows, ["e4", "e5", "Qh5", "Nc6", "Bc4", "Nf6", "Qxf7#"]);
 }
