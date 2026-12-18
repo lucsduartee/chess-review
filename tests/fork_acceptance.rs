@@ -331,3 +331,35 @@ async fn a_fork_position_is_evaluated() {
     }
     panic!("the fork position was never evaluated");
 }
+
+#[wasm_bindgen_test]
+async fn a_manual_move_elsewhere_replaces_a_live_fork() {
+    let (container, tree) = mount().await;
+    let main = tree.mainline();
+    open_fork(&container, &tree).await;
+    // ← keeps the fork, so this move meets a live one.
+    step("ArrowLeft").await;
+    step("ArrowLeft").await;
+    step("ArrowLeft").await;
+    assert_eq!(fen(&container), tree.fen(main[1]));
+    let elsewhere = other_move(&tree, main[1], &tree.uci(main[2]).unwrap());
+    click_move(&container, &elsewhere).await;
+    assert_eq!(chips(&container).len(), 1);
+    assert_eq!(current_chip(&container), Some(0));
+}
+
+#[wasm_bindgen_test]
+async fn playing_the_game_move_from_the_branch_keeps_the_fork() {
+    let (container, tree) = mount().await;
+    let main = tree.mainline();
+    open_fork(&container, &tree).await;
+    step("ArrowLeft").await;
+    click_move(&container, &tree.uci(main[4]).unwrap()).await;
+    assert_eq!(fen(&container), tree.fen(main[4]));
+    assert_eq!(
+        chips(&container).len(),
+        1,
+        "the game's own move leaves the fork alone"
+    );
+    assert_eq!(current_chip(&container), None);
+}
