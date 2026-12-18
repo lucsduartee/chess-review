@@ -84,13 +84,13 @@ async fn an_analysed_move_shows_its_class_on_the_board_and_slides_in() {
     html(&picker, "button.search").click();
     wait_for_text(&picker, "ul.games", "1-0").await;
     html(&picker, "ul.games button.game").click();
-    wait_for_text(&picker, ".opened-game .moves", "Nf6").await;
+    wait_for_text(&picker, ".opened-game ol.move-list", "Nf6").await;
 
     // No badge before the analysis.
     press_right();
     assert!(picker.query_selector("svg.board .badge").unwrap().is_none());
     html(&picker, ".opened-game button.analyse").click();
-    wait_for_text(&picker, ".opened-game .moves", "Nf6??").await;
+    wait_for_text(&picker, ".opened-game ol.move-list", "Nf6??").await;
 
     // 1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6: five more plies reach Nf6.
     for _ in 0..5 {
