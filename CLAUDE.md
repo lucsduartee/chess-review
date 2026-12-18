@@ -61,5 +61,5 @@ CI (`.github/workflows/ci.yml`) runs on every PR: fmt, both clippy runs, `cargo 
 ## UI
 
 - All CSS lives in `index.html`; system fonts only (serif headings, sans UI, mono numbers with tabular figures), no font download. Palette: slate `#1F2A33`, panel `#283641`, squares `#D6DDD3`/`#6E8A82`, amber `#E3A72F` for selection, arrows, focus and the eval score.
-- `--board` sizes the board and the eval bar together: one column below 900px (fits 390px), game list | board above; the move list (`--list`) sits below the board up to 1100px and becomes a third column from there, so the board does not shrink at 900px.
+- `--board` sizes the board and the eval bar together: one column below 900px (fits 390px), game list | board above; the move list (`--list`) sits below the board up to 1100px and becomes a third column from there, so the board does not shrink at 900px. The nav wraps "Reiniciar partida" below ‹ position › when the column is narrow (phones); the position label has a fixed minimum width and never wraps, so that break depends on the width only (`tests/nav_layout.rs`).
 - Game rows (`button.game[data-outcome=win|loss|draw]`) show `.opponent`, `.result`, `.time-class`, `.date` from the searched user's side. The board draws `text.coord` (files on rank 1, ranks on file a) before the pieces.
