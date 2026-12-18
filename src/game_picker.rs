@@ -67,46 +67,6 @@ pub async fn search(api_base: &str, input: &str) -> Result<Vec<GameSummary>, Sea
     Err(SearchError::NoGames)
 }
 
-/// The main line in SAN, numbered by move pair: `1. e4 c5 2. Nf3`.
-pub fn move_text(tree: &MoveTree) -> String {
-    crate::board::line_text(tree, &tree.mainline())
-}
-
-/// The main line with each move's class symbol and the score after it, one `span.move`
-/// per move. `reviews` holds the root first, then the main line, as `analyse_game` returns.
-fn annotated_moves(tree: &MoveTree, reviews: &[MoveReview]) -> impl IntoView {
-    reviews
-        .iter()
-        .skip(1)
-        .enumerate()
-        .map(|(ply, review)| {
-            let separator = if ply == 0 { "" } else { " " };
-            let number = if ply % 2 == 0 {
-                format!("{}. ", ply / 2 + 1)
-            } else {
-                String::new()
-            };
-            let class = review.class;
-            let text = format!(
-                "{}{}",
-                tree.san(review.node).unwrap_or_default(),
-                class.map_or("", MoveClass::symbol)
-            );
-            view! {
-                {separator}
-                {number}
-                <span
-                    class=format!("move {}", class.map_or("", css_class))
-                    title=class.map_or("", MoveClass::name)
-                >
-                    {text}
-                </span>
-                {format!(" {}", review.score)}
-            }
-        })
-        .collect_view()
-}
-
 /// The CSS class of a move class, shared by the move list and the board badge.
 pub(crate) fn css_class(class: MoveClass) -> &'static str {
     match class {
@@ -320,12 +280,6 @@ pub fn GamePicker(#[prop(into)] api_base: String) -> impl IntoView {
                                     Some(Review::Running) => "Analisando…",
                                     Some(Review::Failed) => "Não foi possível analisar a partida",
                                     _ => "",
-                                }}
-                            </p>
-                            <p class="moves">
-                                {move || match review.get() {
-                                    Some(Review::Done(reviews)) => annotated_moves(&tree, &reviews).into_any(),
-                                    _ => move_text(&tree).into_any(),
                                 }}
                             </p>
                         </div>

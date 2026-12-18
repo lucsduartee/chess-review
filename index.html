@@ -183,21 +183,14 @@
       .fork-move .symbol { margin-left: auto; font-weight: 700; }
       /* no chip verde o símbolo ganha fundo escuro para a cor da classe continuar legível */
       .fork-move[aria-current="true"] .symbol { background: var(--slate); border-radius: 3px; padding: 0 0.25rem; }
-      .moves {
-        margin: 0.75rem 0 0; padding: 0.9rem 1rem; max-width: calc(var(--board) + var(--bar) + var(--gap));
-        background: var(--panel); border-radius: 6px; line-height: 1.9; font-variant-numeric: tabular-nums;
-        /* partidas longas rolam aqui dentro em vez de esticar a página */
-        max-height: 8rem; overflow-y: auto;
-      }
-      .move { font-weight: 600; }
-      .move.great, .symbol.great, circle.ply.great { color: #6DB8DE; }
-      .move.best, .symbol.best, circle.ply.best { color: var(--win); }
-      .move.excellent, .symbol.excellent, circle.ply.excellent { color: #A3CB95; }
-      .move.good, .symbol.good, circle.ply.good { color: #C2D1BC; }
-      .move.inaccuracy, .symbol.inaccuracy, circle.ply.inaccuracy { color: #E8CB6A; }
-      .move.mistake, .symbol.mistake, circle.ply.mistake { color: #E89A52; }
-      .move.blunder, .symbol.blunder, circle.ply.blunder { color: var(--loss); }
-      .move.miss, .symbol.miss, circle.ply.miss { color: #DE86B0; }
+      .symbol.great, circle.ply.great { color: #6DB8DE; }
+      .symbol.best, circle.ply.best { color: var(--win); }
+      .symbol.excellent, circle.ply.excellent { color: #A3CB95; }
+      .symbol.good, circle.ply.good { color: #C2D1BC; }
+      .symbol.inaccuracy, circle.ply.inaccuracy { color: #E8CB6A; }
+      .symbol.mistake, circle.ply.mistake { color: #E89A52; }
+      .symbol.blunder, circle.ply.blunder { color: var(--loss); }
+      .symbol.miss, circle.ply.miss { color: #DE86B0; }
 
       @media (min-width: 900px) {
         :root { --board: min(calc(100vw - 5rem - 20rem - 2.5rem - var(--bar) - var(--gap)), 34rem, calc(100vh - 13rem)); }
