@@ -294,6 +294,13 @@ pub fn GamePicker(#[prop(into)] api_base: String) -> impl IntoView {
                                     }
                                     _ => std::collections::HashMap::new(),
                                 })
+                                judgments=Signal::derive(move || match review.get() {
+                                    // Every analysed move, `None` included: "no error" is a judgment.
+                                    Some(Review::Done(reviews)) => {
+                                        reviews.iter().map(|r| (r.node, r.judgment)).collect()
+                                    }
+                                    _ => std::collections::HashMap::new(),
+                                })
                                 scores=Signal::derive(move || match review.get() {
                                     Some(Review::Done(reviews)) => {
                                         reviews.iter().map(|r| (r.node, r.score)).collect()

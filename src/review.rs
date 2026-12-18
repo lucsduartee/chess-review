@@ -40,6 +40,9 @@ pub fn GameReview(
     /// White's eval of each main-line position, root included, empty before "Analisar".
     #[prop(optional, into)]
     scores: Signal<HashMap<NodeId, Score>>,
+    /// "Analisar"'s judgment of each main-line move (`None`: no error), empty before it.
+    #[prop(optional, into)]
+    judgments: Signal<HashMap<NodeId, Option<Judgment>>>,
 ) -> impl IntoView {
     // The game as opened: a move played at its end is a variation, not a longer main line.
     let main = StoredValue::new(tree.mainline());
@@ -56,12 +59,17 @@ pub fn GameReview(
     let root = tree.with_untracked(MoveTree::root);
     let on_game = move |node: NodeId| node == root || main.with_value(|main| main.contains(&node));
     // The class of a move: the game's from "Analisar", a move off the game from the engine's
-    // lines once its own, its parent's and its grandparent's positions are evaluated.
+    // lines once its own and its parent's positions are evaluated, plus its grandparent's when
+    // "Analisar" has not judged the parent move.
     let move_class = move |node: NodeId| {
         if on_game(node) {
             classes.with(|classes| classes.get(&node).copied())
         } else {
-            tree.with(|tree| evals.with(|evals| off_game_class(tree, evals, node)))
+            tree.with(|tree| {
+                evals.with(|evals| {
+                    judgments.with(|judgments| off_game_class(tree, evals, judgments, node))
+                })
+            })
         }
     };
 
@@ -857,6 +865,7 @@ enum Fade {
 fn off_game_class(
     tree: &MoveTree,
     evals: &HashMap<NodeId, Eval>,
+    judgments: &HashMap<NodeId, Option<Judgment>>,
     node: NodeId,
 ) -> Option<MoveClass> {
     let facts = |node: NodeId, after_opponent_error: bool| {
@@ -872,14 +881,15 @@ fn off_game_class(
         })
     };
     let parent = tree.parent(node)?;
-    // The root's children follow no move; any other parent move needs its own lines first.
-    let after_opponent_error = match tree.parent(parent) {
-        None => false,
-        Some(_) => matches!(
-            severity(&facts(parent, false)?),
-            Some(Judgment::Mistake | Judgment::Blunder)
-        ),
+    // The root's children follow no move; a parent move "Analisar" judged keeps that judgment
+    // (`None` included), any other needs its own lines first.
+    let parent_judgment = match (tree.parent(parent), judgments.get(&parent)) {
+        (None, _) => None,
+        (Some(_), Some(judgment)) => *judgment,
+        (Some(_), None) => severity(&facts(parent, false)?),
     };
+    let after_opponent_error =
+        matches!(parent_judgment, Some(Judgment::Mistake | Judgment::Blunder));
     facts(node, after_opponent_error).as_ref().map(classify)
 }
 
@@ -951,7 +961,7 @@ mod tests {
             (line[0], eval(0, None, "e7e5")),
         ]);
         assert_eq!(
-            off_game_class(&tree, &evals, line[0]),
+            off_game_class(&tree, &evals, &HashMap::new(), line[0]),
             Some(MoveClass::Great)
         );
     }
@@ -966,7 +976,39 @@ mod tests {
             (line[2], eval(0, None, "d8h4")),
         ]);
         assert_eq!(
-            off_game_class(&tree, &evals, line[2]),
+            off_game_class(&tree, &evals, &HashMap::new(), line[2]),
+            Some(MoveClass::Miss)
+        );
+    }
+
+    /// 1... e5 and 2. g4 as in the Miss test, with the eval before 1... e5 unknown.
+    fn win_given_back() -> (MoveTree, Vec<NodeId>, HashMap<NodeId, Eval>) {
+        let (tree, line) = fork_line();
+        let evals = HashMap::from([
+            (line[0], eval(0, None, "e7e6")),
+            (line[1], eval(800, None, "d2d4")),
+            (line[2], eval(0, None, "d8h4")),
+        ]);
+        (tree, line, evals)
+    }
+
+    #[test]
+    fn a_parent_move_analysed_as_fine_rules_out_a_miss() {
+        let (tree, line, evals) = win_given_back();
+        let judgments = HashMap::from([(line[1], None)]);
+        assert_eq!(
+            off_game_class(&tree, &evals, &judgments, line[2]),
+            Some(MoveClass::Blunder)
+        );
+    }
+
+    #[test]
+    fn a_parent_move_analysed_as_a_blunder_needs_no_eval_before_it() {
+        let (tree, line, mut evals) = win_given_back();
+        evals.remove(&line[0]);
+        let judgments = HashMap::from([(line[1], Some(Judgment::Blunder))]);
+        assert_eq!(
+            off_game_class(&tree, &evals, &judgments, line[2]),
             Some(MoveClass::Miss)
         );
     }
