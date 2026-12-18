@@ -69,8 +69,8 @@ async fn the_nav_fits_a_phone_column_at_any_position() {
         .unwrap()
         .dyn_into()
         .unwrap();
-    // A 390px-wide phone: 390 − 2rem padding − 2.5rem bar − 0.75rem gap.
-    container.set_attribute("style", "--board: 306px").unwrap();
+    // A 390px-wide phone: 390 − 2rem padding (the eval bar sits above the board).
+    container.set_attribute("style", "--board: 358px").unwrap();
     document().body().unwrap().append_child(&container).unwrap();
     leptos::mount::mount_to(container.clone(), move || {
         view! { <GameReview tree=tree classes=Signal::derive(HashMap::new) /> }
