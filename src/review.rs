@@ -445,35 +445,49 @@ pub fn GameReview(
         })
     };
 
-    // The game's moves, one row per ply; the shown one is marked and kept in view.
+    // The game's moves, one row per move number (`1 │ e4 │ e5`), one cell per ply; the shown
+    // cell is marked and its row kept in view. The game starts with White (no custom start), so
+    // every row but the last holds two plies.
     let list = NodeRef::<leptos::html::Ol>::new();
     let move_rows = main.with_value(|main| {
         tree.with_untracked(|tree| {
-            main.iter()
-                .map(|&node| {
-                    let label = board::line_text(tree, &[node]);
-                    let class = move || classes.with(|classes| classes.get(&node).copied());
+            main.chunks(2)
+                .map(|pair| {
+                    let number = tree
+                        .parent(pair[0])
+                        .map(|parent| tree.position(parent).fullmoves().to_string());
+                    let cells = pair
+                        .iter()
+                        .map(|&node| {
+                            let san = tree.san(node).unwrap_or_default().to_string();
+                            let class = move || classes.with(|classes| classes.get(&node).copied());
+                            view! {
+                                <button
+                                    class="ply"
+                                    aria-current=move || (current.get() == node).then_some("true")
+                                    title=move || class().map(MoveClass::name)
+                                    on:click=move |_| jump(node)
+                                >
+                                    {san}
+                                    {move || {
+                                        class()
+                                            .map(|class| {
+                                                view! {
+                                                    <span class=format!(
+                                                        "symbol {}",
+                                                        crate::game_picker::css_class(class),
+                                                    )>{class.symbol()}</span>
+                                                }
+                                            })
+                                    }}
+                                </button>
+                            }
+                        })
+                        .collect_view();
                     view! {
                         <li>
-                            <button
-                                class="ply"
-                                aria-current=move || (current.get() == node).then_some("true")
-                                title=move || class().map(MoveClass::name)
-                                on:click=move |_| jump(node)
-                            >
-                                {label}
-                                {move || {
-                                    class()
-                                        .map(|class| {
-                                            view! {
-                                                <span class=format!(
-                                                    "symbol {}",
-                                                    crate::game_picker::css_class(class),
-                                                )>{class.symbol()}</span>
-                                            }
-                                        })
-                                }}
-                            </button>
+                            <span class="move-number">{number}</span>
+                            {cells}
                         </li>
                     }
                 })
@@ -495,7 +509,7 @@ pub fn GameReview(
             return;
         };
         let Some(row) = list
-            .query_selector(&format!("li:nth-child({})", index + 1))
+            .query_selector(&format!("li:nth-child({})", index / 2 + 1))
             .ok()
             .flatten()
             .and_then(|row| row.dyn_into::<web_sys::HtmlElement>().ok())
